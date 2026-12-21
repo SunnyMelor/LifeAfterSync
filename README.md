@@ -308,7 +308,7 @@ python -m unittest discover -s tests -v
   - 实机探测：Tk 测试窗口置前台后 `SendInput` 发送 `A`，捕获 `key_down/key_up (vk=65)` 且回调线程为 `LifeAfterSyncCapture`；卸载后线程结束；
   - 隔离预览：实际等待 5 秒倒计时，按钮由 disabled 变 normal，接受后临时 `settings.json` 写入 `risk_ack_version: 1`，主界面底部显示 GitHub 链接；截图为 `docs/ui-preview.png`、`docs/ui-risk-preview.png`；
   - 12 行候选窗口保活额外 CPU 约 0.14 s / 2 s（约 7.8% 单核）；空闲未开同步时测得；
-  - 新版 v1.7.0 exe 构建和隔离 `--mock-lab`/风险弹窗冒烟见交付验证。
+  - 新版 v1.7.0 exe 已构建（11,927,202 字节，SHA-256 `81568B447AD9C9513102AA957FD3FF5132B5257AECA1FDA23C91F5F057B2D3EF`）。隔离 `LOCALAPPDATA` 打包冒烟：全新配置启动时风险弹窗可见、主窗口禁用，关闭风险弹窗后进程退出；预置已同意配置只显示主窗口；实测约 2 秒点击“同意”无效、满 5 秒后点击成功并写入 `risk_ack_version: 1`、主窗口恢复可用；`--mock-lab` 仍打开 3 个测试窗口；无残留进程，用户真实 `settings.json` 未改。
 - **未实机复测**：没有新录屏，本轮没有在线游戏输入测试；黑框修复由机制验证（线程回调探针、画刷句柄、保活调用）和隔离 UI 冒烟支撑，不能保证所有显卡/OBS 捕获模式彻底消失。首次风险提示只是风险告知，不构成法律意见或账号安全担保。
 
 另外验证了：
