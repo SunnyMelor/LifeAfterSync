@@ -1,0 +1,21 @@
+﻿# Python packaging / build outputs
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+.pytest_cache/
+.mypy_cache/
+
+# Built Windows binary (distribute via GitHub Releases or build locally)
+/LifeAfterSync.exe
+/assets/app_icon_preview.png
+
+# Local debugging / recording analysis
+/_ui_shots/
+/_maintenance/
+/_video_analysis/
+_debug_*.py
+_ui_preview.py
+*.log
+*.tmp
