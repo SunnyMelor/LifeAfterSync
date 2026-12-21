@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import winapi
-from .capture import InputCapture
+from .capture import InputCapture, ThreadedCapture
 from .delivery import DesktopBackend, WindowTarget
 from .discovery import WindowInfo
 from .events import InputEvent
@@ -793,6 +793,11 @@ class SyncEngine:
                 ),
                 on_error=lambda message: self._emit("warn", f"输入监听错误：{message}"),
             )
+            # 真实的低级键鼠钩子会持续接收全系统的输入事件，绝不能让它占用 Tk
+            # 界面线程的消息泵（否则切回窗口时 WM_PAINT 被饿死，会露出黑底）。
+            # 生产路径统一在线程化捕获器里安装钩子；测试注入的 FakeCapture 保持原样。
+            if isinstance(capture, InputCapture):
+                capture = ThreadedCapture(capture)
             try:
                 capture.install()
             except Exception:

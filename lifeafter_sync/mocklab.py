@@ -67,15 +67,7 @@ class WNDCLASSEXW(ctypes.Structure):
     ]
 
 
-class MSG(ctypes.Structure):
-    _fields_ = [
-        ("hwnd", wintypes.HWND),
-        ("message", wintypes.UINT),
-        ("wParam", wintypes.WPARAM),
-        ("lParam", wintypes.LPARAM),
-        ("time", wintypes.DWORD),
-        ("pt", wintypes.POINT),
-    ]
+MSG = winapi.MSG
 
 
 WNDPROC = ctypes.WINFUNCTYPE(

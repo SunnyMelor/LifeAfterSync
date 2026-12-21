@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lifeafter_sync.config import AppConfig
+from lifeafter_sync.config import RISK_ACK_VERSION, AppConfig
 
 
 class ConfigTests(unittest.TestCase):
@@ -61,7 +61,26 @@ class ConfigTests(unittest.TestCase):
             self.assertFalse(path.with_suffix(".json.tmp").exists())
             self.assertEqual(AppConfig.load(path).rate, "smooth")
 
+    def test_existing_settings_without_risk_consent_need_acknowledgement(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "settings.json"
+            path.write_text('{"mode": "background", "rate": "smooth"}', encoding="utf-8")
+            self.assertEqual(AppConfig.load(path).risk_ack_version, 0)
+
+            accepted = AppConfig(risk_ack_version=RISK_ACK_VERSION)
+            accepted.save(path)
+            self.assertEqual(AppConfig.load(path).risk_ack_version, RISK_ACK_VERSION)
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8"))["risk_ack_version"],
+                RISK_ACK_VERSION,
+            )
+
+    def test_invalid_risk_ack_values_are_clamped(self) -> None:
+        self.assertEqual(AppConfig(risk_ack_version=True).normalized().risk_ack_version, 0)
+        self.assertEqual(AppConfig(risk_ack_version="nope").normalized().risk_ack_version, 0)
+        self.assertEqual(AppConfig(risk_ack_version=-3).normalized().risk_ack_version, 0)
+        self.assertEqual(AppConfig(risk_ack_version=999).normalized().risk_ack_version, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
-

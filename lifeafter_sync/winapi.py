@@ -59,6 +59,7 @@ MK_XBUTTON1 = 0x0020
 MK_XBUTTON2 = 0x0040
 
 WM_NULL = 0x0000
+WM_QUIT = 0x0012
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_SYSKEYDOWN = 0x0104
@@ -114,6 +115,13 @@ WHEEL_DELTA = 120
 SMTO_BLOCK = 0x0001
 SMTO_ABORTIFHUNG = 0x0002
 ABOVE_NORMAL_PRIORITY_CLASS = 0x00008000
+PM_NOREMOVE = 0x0000
+PM_REMOVE = 0x0001
+GCLP_HBRBACKGROUND = -10
+RDW_INVALIDATE = 0x0001
+RDW_UPDATENOW = 0x0100
+RDW_ALLCHILDREN = 0x0080
+DWMWA_TRANSITIONS_FORCEDISABLED = 3
 
 # ---------------------------------------------------------------------------
 # 结构体
@@ -181,6 +189,19 @@ class MSLLHOOKSTRUCT(ctypes.Structure):
 ENUMWINDOWSPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 ENUMCHILDPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+
+class MSG(ctypes.Structure):
+    """全模块统一的 MSG 结构，避免 mocklab 的旧定义覆盖 user32 原型。"""
+
+    _fields_ = [
+        ("hwnd", wintypes.HWND),
+        ("message", wintypes.UINT),
+        ("wParam", wintypes.WPARAM),
+        ("lParam", wintypes.LPARAM),
+        ("time", wintypes.DWORD),
+        ("pt", wintypes.POINT),
+    ]
 
 # ---------------------------------------------------------------------------
 # 函数签名
@@ -262,6 +283,49 @@ user32.SendMessageTimeoutW.argtypes = [
     ctypes.POINTER(ctypes.c_size_t),
 ]
 user32.SendMessageTimeoutW.restype = LRESULT
+user32.GetMessageW.argtypes = [
+    ctypes.POINTER(MSG),
+    wintypes.HWND,
+    wintypes.UINT,
+    wintypes.UINT,
+]
+user32.GetMessageW.restype = ctypes.c_int
+user32.PeekMessageW.argtypes = [
+    ctypes.POINTER(MSG),
+    wintypes.HWND,
+    wintypes.UINT,
+    wintypes.UINT,
+    wintypes.UINT,
+]
+user32.PeekMessageW.restype = wintypes.BOOL
+user32.TranslateMessage.argtypes = [ctypes.POINTER(MSG)]
+user32.TranslateMessage.restype = wintypes.BOOL
+user32.DispatchMessageW.argtypes = [ctypes.POINTER(MSG)]
+user32.DispatchMessageW.restype = LRESULT
+user32.PostThreadMessageW.argtypes = [
+    wintypes.DWORD,
+    wintypes.UINT,
+    wintypes.WPARAM,
+    wintypes.LPARAM,
+]
+user32.PostThreadMessageW.restype = wintypes.BOOL
+user32.RedrawWindow.argtypes = [
+    wintypes.HWND,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    wintypes.UINT,
+]
+user32.RedrawWindow.restype = wintypes.BOOL
+user32.SetClassLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_size_t]
+user32.SetClassLongPtrW.restype = ctypes.c_size_t
+user32.GetClassLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.GetClassLongPtrW.restype = ctypes.c_size_t
+
+gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+gdi32.CreateSolidBrush.argtypes = [wintypes.DWORD]
+gdi32.CreateSolidBrush.restype = wintypes.HBRUSH
+gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+gdi32.DeleteObject.restype = wintypes.BOOL
 
 kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
 kernel32.GetModuleHandleW.restype = wintypes.HINSTANCE
@@ -314,6 +378,13 @@ try:
         wintypes.DWORD,
     ]
     dwmapi.DwmGetWindowAttribute.restype = ctypes.c_long
+    dwmapi.DwmSetWindowAttribute.argtypes = [
+        wintypes.HWND,
+        wintypes.DWORD,
+        wintypes.LPCVOID,
+        wintypes.DWORD,
+    ]
+    dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
 except OSError:  # pragma: no cover
     dwmapi = None
 
@@ -687,5 +758,69 @@ def raise_process_priority() -> bool:
                 kernel32.GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS
             )
         )
+    except Exception:
+        return False
+
+
+_CLASS_BRUSH_CACHE: dict[int, int] = {}
+
+
+def set_window_class_background(hwnd: int, red: int, green: int, blue: int) -> bool:
+    """把 TkTopLevel 窗口类的擦除背景设为浅色，避免系统还原时先擦成黑底。
+
+    Tk 注册的顶层窗口类 hbrBackground 是空的；窗口最小化/还原或从遮挡中恢复时，
+    Windows 在 Tk 重绘前会先擦出黑色底。类画刷按进程缓存，进程结束时由系统回收。
+    """
+    try:
+        rgb = (int(red) & 255) | ((int(green) & 255) << 8) | ((int(blue) & 255) << 16)
+        brush = _CLASS_BRUSH_CACHE.get(rgb)
+        if not brush:
+            handle = gdi32.CreateSolidBrush(rgb)
+            if isinstance(handle, int):
+                brush = int(handle)
+            else:
+                brush = int(getattr(handle, "value", 0) or 0)
+            if not brush:
+                return False
+            _CLASS_BRUSH_CACHE[rgb] = brush
+        user32.SetClassLongPtrW(int(hwnd), GCLP_HBRBACKGROUND, brush)
+        # SetClassLongPtrW 的返回值是旧画刷句柄（原来为 0 也代表成功），
+        # 因此必须用 GetClassLongPtrW 校验新画刷是否真的写入窗口类。
+        return get_window_class_background(hwnd) == brush
+    except Exception:
+        return False
+
+
+def get_window_class_background(hwnd: int) -> int:
+    try:
+        return int(user32.GetClassLongPtrW(int(hwnd), GCLP_HBRBACKGROUND) or 0)
+    except Exception:
+        return 0
+
+
+def disable_dwm_transitions(hwnd: int) -> bool:
+    """关闭该窗口的 DWM 最小化/还原过渡动画，避免动画期间显示黑色占位帧。"""
+    if dwmapi is None or not hwnd:
+        return False
+    try:
+        value = wintypes.BOOL(True)
+        hr = dwmapi.DwmSetWindowAttribute(
+            int(hwnd),
+            DWMWA_TRANSITIONS_FORCEDISABLED,
+            ctypes.byref(value),
+            ctypes.sizeof(value),
+        )
+        return int(hr) == 0
+    except Exception:
+        return False
+
+
+def redraw_window_now(hwnd: int) -> bool:
+    """同步重绘整个窗口（含所有子区域），即使它当前被其它窗口遮挡。"""
+    if not hwnd:
+        return False
+    try:
+        flags = RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN
+        return bool(user32.RedrawWindow(int(hwnd), None, None, flags))
     except Exception:
         return False

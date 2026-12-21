@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import threading
 from collections.abc import Callable
 
 from . import winapi
@@ -372,3 +373,134 @@ class InputCapture:
                     mods=mods,
                 )
             )
+
+class ThreadedCapture:
+    """把 InputCapture 安装到独立线程，并在该线程运行 Win32 消息循环。
+
+    低级键鼠钩子由“安装它的线程”的消息队列驱动。以前钩子装在 Tk 主线程，每次
+    系统鼠标移动都会在 Tk 主线程里执行 Python 回调；多开/录制占满 CPU 时，Tk 的
+    WM_PAINT 会被这些回调连续打断，窗口从遮挡或最小化恢复时便露出黑底。这里把
+    钩子和它的消息泵放到单独线程，Tk 主线程只负责界面渲染与消息。
+    """
+
+    def __init__(self, capture: InputCapture, *, startup_timeout: float = 8.0) -> None:
+        self._capture = capture
+        self._startup_timeout = float(startup_timeout)
+        self._thread: threading.Thread | None = None
+        self._ready = threading.Event()
+        self._stopped = threading.Event()
+        self._thread_id = 0
+        self._install_error: BaseException | None = None
+        self._run_error = ""
+        self._life_lock = threading.Lock()
+
+    @property
+    def installed(self) -> bool:
+        thread = self._thread
+        return bool(thread is not None and thread.is_alive() and not self._stopped.is_set())
+
+    @property
+    def thread_id(self) -> int:
+        return self._thread_id
+
+    @property
+    def last_error(self) -> str:
+        return self._run_error
+
+    def install(self) -> None:
+        with self._life_lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._ready.clear()
+            self._stopped.clear()
+            self._install_error = None
+            self._run_error = ""
+            self._thread_id = 0
+            thread = threading.Thread(
+                target=self._run,
+                name="LifeAfterSyncCapture",
+                daemon=True,
+            )
+            self._thread = thread
+            thread.start()
+        if not self._ready.wait(self._startup_timeout):
+            self._stopped.set()
+            self._post_quit()
+            thread.join(timeout=1.0)
+            self._thread = None
+            raise OSError("输入捕获线程启动超时")
+        error = self._install_error
+        if error is not None:
+            self._install_error = None
+            thread.join(timeout=1.0)
+            self._thread = None
+            raise error
+
+    def _post_quit(self) -> None:
+        tid = self._thread_id
+        if not tid:
+            return
+        try:
+            winapi.user32.PostThreadMessageW(tid, winapi.WM_QUIT, 0, 0)
+        except Exception:
+            pass
+
+    def _run(self) -> None:
+        msg = winapi.MSG()
+        try:
+            # 先建立线程消息队列并保存线程 id，这样卸载线程可以用 PostThreadMessage
+            # 发送 WM_QUIT 唤醒下面的 GetMessageW。
+            winapi.user32.PeekMessageW(
+                ctypes.byref(msg), None, 0, 0, winapi.PM_NOREMOVE
+            )
+            self._thread_id = winapi.current_thread_id()
+            self._capture.install()
+        except BaseException as exc:  # 安装失败要原样抛回调用线程
+            self._install_error = exc
+            self._ready.set()
+            return
+        self._ready.set()
+        try:
+            while not self._stopped.is_set():
+                result = winapi.user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+                if result <= 0:
+                    break
+                winapi.user32.TranslateMessage(ctypes.byref(msg))
+                winapi.user32.DispatchMessageW(ctypes.byref(msg))
+        except BaseException as exc:
+            self._run_error = f"{type(exc).__name__}: {exc}"
+            on_error = getattr(self._capture, "on_error", None)
+            if callable(on_error):
+                try:
+                    on_error(self._run_error)
+                except Exception:
+                    pass
+        finally:
+            try:
+                self._capture.uninstall()
+            except Exception:
+                pass
+            self._stopped.set()
+
+    def uninstall(self) -> None:
+        with self._life_lock:
+            thread = self._thread
+            if thread is None:
+                return
+            self._stopped.set()
+            self._post_quit()
+        thread.join(timeout=3.0)
+        if thread.is_alive():
+            # 极端情况下再尝试一次直接卸载并唤醒线程。
+            try:
+                self._capture.uninstall()
+            except Exception:
+                pass
+            self._post_quit()
+            thread.join(timeout=1.5)
+        with self._life_lock:
+            if self._thread is thread:
+                self._thread = None
+
+    def reset_state(self) -> None:
+        self._capture.reset_state()

@@ -5,6 +5,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 import tkinter as tk
@@ -12,7 +14,7 @@ import tkinter.font as tkfont
 from tkinter import messagebox
 
 from . import winapi
-from .config import AppConfig
+from .config import RISK_ACK_VERSION, AppConfig
 from .discovery import (
     MAX_COMPANIONS,
     WindowInfo,
@@ -28,6 +30,10 @@ from .paths import (
     source_entry_path,
 )
 from .ratelimit import get_rate_profile
+
+GITHUB_URL = "https://github.com/SunnyMelor"
+RISK_DWELL_SECONDS = 5.0
+RENDER_KEEPALIVE_MS = 120
 
 
 C = {
@@ -111,8 +117,12 @@ class SyncApp(tk.Tk):
         self._build_ui()
         self._restore_geometry()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.bind("<Map>", self._on_main_window_map)
         self.after(40, self._initial_refresh)
-        self.after(80, self._tick)
+        self._tick_job = self.after(80, self._tick)
+        self.after(0, self._install_render_guard)
+        self.after(200, self._render_keepalive)
+        self.after(80, self._maybe_show_risk_gate)
 
     # ------------------------------------------------------------------ 基础设施
     def S(self, value: float) -> int:
@@ -169,6 +179,15 @@ class SyncApp(tk.Tk):
         self._log_lines = 0
         self._last_status_key: tuple | None = None
         self._stat_cache: dict[str, str] = {}
+        self._risk_gate_active = False
+        self._risk_dialog: tk.Toplevel | None = None
+        self._risk_accept_btn: tk.Button | None = None
+        self._risk_count_label: tk.Label | None = None
+        self._risk_deadline = 0.0
+        self._risk_countdown_job: str | None = None
+        self._render_guard_hwnd = 0
+        self._render_keepalive_job: str | None = None
+        self._tick_job: str | None = None
         self._settings_dialog: tk.Toplevel | None = None
         self._log_dialog: tk.Toplevel | None = None
         self._help_dialog: tk.Toplevel | None = None
@@ -604,6 +623,17 @@ class SyncApp(tk.Tk):
             fg=C["subtle"],
             anchor="w",
         ).pack(anchor="w", pady=(self.S(2), 0))
+        self.github_link = tk.Label(
+            left,
+            text=f"GitHub：{GITHUB_URL}",
+            font=self.fonts["tiny"],
+            bg=C["bg"],
+            fg="#2B5FA8",
+            cursor="hand2",
+            anchor="w",
+        )
+        self.github_link.pack(anchor="w", pady=(self.S(2), 0))
+        self.github_link.bind("<Button-1>", self._open_github)
 
         actions = tk.Frame(bottom, bg=C["bg"])
         actions.pack(side="right", anchor="s")
@@ -626,6 +656,340 @@ class SyncApp(tk.Tk):
         )
         self.stop_btn.pack(side="right", padx=(0, self.S(8)))
         self._set_button_enabled(self.stop_btn, False)
+
+    def _open_github(self, _event=None) -> str:
+        try:
+            webbrowser.open(GITHUB_URL)
+        except Exception:
+            pass
+        return "break"
+
+    # ------------------------------------------------------------------ 渲染保活（防切出切回黑框）
+    def _harden_window_painting(self, widget) -> int:
+        """给窗口类设置浅色擦除画刷并关闭 DWM 过渡，返回根 HWND。"""
+        try:
+            widget.update_idletasks()
+            hwnd = int(widget.wm_frame(), 16)
+            if not hwnd:
+                return 0
+            bg = self.cget("bg")
+            red, green, blue = (int(bg[i : i + 2], 16) for i in (1, 3, 5))
+            winapi.set_window_class_background(hwnd, red, green, blue)
+            winapi.disable_dwm_transitions(hwnd)
+            return hwnd
+        except Exception:
+            return 0
+
+    def _install_render_guard(self) -> None:
+        if self._closing:
+            return
+        self._render_guard_hwnd = self._harden_window_painting(self)
+
+    def _on_main_window_map(self, event=None) -> None:
+        if event is not None and event.widget is not self:
+            return
+        if self._closing:
+            return
+        try:
+            self.after_idle(self._repaint_main_after_restore)
+        except tk.TclError:
+            pass
+
+    def _repaint_main_after_restore(self) -> None:
+        if self._closing:
+            return
+        try:
+            if self.state() == "iconic" or not self.winfo_viewable():
+                return
+        except tk.TclError:
+            return
+        hwnd = self._render_guard_hwnd or self._harden_window_painting(self)
+        if hwnd:
+            winapi.redraw_window_now(hwnd)
+
+    def _render_keepalive(self) -> None:
+        """主窗口在后台/被遮挡时仍持续强制重绘，保持 DWM 表面始终有完整内容。
+
+        只在主窗口可见、未最小化、且前台不是本程序自己的窗口时运行；每 120 ms
+        一次，仅调用 RedrawWindow，不枚举窗口、不重建列表、不写日志。最小化时
+        跳过（系统不会绘制最小化窗口）；还原时由 <Map> 立即触发一次全量重绘。
+        """
+        self._render_keepalive_job = None
+        if self._closing:
+            return
+        try:
+            hwnd = self._render_guard_hwnd or self._harden_window_painting(self)
+            if hwnd and self.state() != "iconic" and self.winfo_viewable():
+                fg = winapi.foreground_root_window()
+                own = {hwnd}
+                for dialog in (
+                    self._settings_dialog,
+                    self._log_dialog,
+                    self._help_dialog,
+                    self._risk_dialog,
+                ):
+                    if dialog is None:
+                        continue
+                    try:
+                        if dialog.winfo_exists() and dialog.winfo_viewable():
+                            own.add(int(dialog.wm_frame(), 16))
+                    except tk.TclError:
+                        pass
+                if fg and fg not in own:
+                    winapi.redraw_window_now(hwnd)
+        except Exception:
+            pass
+        if not self._closing:
+            try:
+                self._render_keepalive_job = self.after(RENDER_KEEPALIVE_MS, self._render_keepalive)
+            except tk.TclError:
+                pass
+
+    # ------------------------------------------------------------------ 首次启动风险确认
+    def _maybe_show_risk_gate(self) -> None:
+        if self._closing or self._risk_gate_active:
+            return
+        if self.cfg.risk_ack_version >= RISK_ACK_VERSION:
+            return
+        self._risk_gate_active = True
+        try:
+            if self._engine is not None:
+                self._stop_sync("首次使用需先阅读风险提示", level="info")
+        except Exception:
+            pass
+        dialog = tk.Toplevel(self)
+        dialog.withdraw()
+        dialog.title("使用前请阅读：风险与使用边界")
+        dialog.configure(bg=C["bg"])
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        try:
+            icon = resource_path("assets", "app.ico")
+            if icon.exists():
+                dialog.iconbitmap(str(icon))
+        except tk.TclError:
+            pass
+        dialog.protocol("WM_DELETE_WINDOW", self._decline_risk_gate)
+        dialog.bind("<Escape>", lambda _e: "break")
+        self._risk_dialog = dialog
+
+        body = tk.Frame(dialog, bg=C["bg"])
+        body.pack(fill="both", expand=True, padx=self.S(24), pady=self.S(18))
+        tk.Label(
+            body,
+            text="使用前请阅读风险提示",
+            font=self.fonts["hero"],
+            bg=C["bg"],
+            fg=C["text"],
+            anchor="w",
+        ).pack(anchor="w")
+        tk.Label(
+            body,
+            text="这是本机键鼠输入同步工具：只把你手动输入的操作投递到所选副窗口，不参与游戏进程。",
+            font=self.fonts["sub"],
+            bg=C["bg"],
+            fg=C["muted"],
+            anchor="w",
+            justify="left",
+            wraplength=self.S(660),
+        ).pack(anchor="w", pady=(self.S(3), self.S(10)))
+
+        risk_card = self._card(body, bg=C["amber_bg"], border=C["amber_border"])
+        risk_card.pack(fill="x")
+        risk_inner = tk.Frame(risk_card, bg=C["amber_bg"])
+        risk_inner.pack(fill="x", padx=self.S(16), pady=self.S(12))
+        tk.Label(
+            risk_inner,
+            text="风险提示：可能违反游戏规则，账号可能被限制或封禁",
+            font=self.fonts["body_bold"],
+            bg=C["amber_bg"],
+            fg=C["amber"],
+            anchor="w",
+            justify="left",
+            wraplength=self.S(640),
+        ).pack(anchor="w")
+        risk_lines = [
+            "多账号同步操作可能违反《明日之后》或平台规则，账号可能被限制、封禁。本工具不保证“防封”，也不对封号或任何损失作出保证。",
+            "只使用你本人有权使用的账号，并请先评估自己能否承受风险；高价值账号、竞技、交易、组队等敏感场景请勿使用。",
+            "第三方同步工具仍可能被游戏视为异常输入。如需多账号做相同操作，优先使用游戏或模拟器官方自带的同步器。",
+        ]
+        for text in risk_lines:
+            row = tk.Frame(risk_inner, bg=C["amber_bg"])
+            row.pack(fill="x", pady=(self.S(5), 0))
+            tk.Label(
+                row, text="•", font=self.fonts["body_bold"], bg=C["amber_bg"], fg=C["amber"]
+            ).pack(side="left", anchor="n", padx=(0, self.S(6)))
+            tk.Label(
+                row,
+                text=text,
+                font=self.fonts["body"],
+                bg=C["amber_bg"],
+                fg="#5E3E12",
+                justify="left",
+                anchor="w",
+                wraplength=self.S(628),
+            ).pack(side="left", fill="x", expand=True)
+
+        rules_card = self._card(body)
+        rules_card.pack(fill="x", pady=(self.S(10), 0))
+        rules_inner = tk.Frame(rules_card, bg=C["card"])
+        rules_inner.pack(fill="x", padx=self.S(16), pady=self.S(11))
+        tk.Label(
+            rules_inner,
+            text="本工具做什么、不做什么",
+            font=self.fonts["body_bold"],
+            bg=C["card"],
+            fg=C["text"],
+            anchor="w",
+        ).pack(anchor="w")
+        rule_lines = [
+            "只做：读取窗口元数据、低级键鼠监听、Windows 窗口消息 / SendInput 投递、配置和日志的本地读写。",
+            "不做：读游戏内存、注入 DLL、修改游戏文件、抓包改包、驱动级输入、自动挂机或脚本化操作；不提供反检测、不绕过反作弊。",
+            "不保证：不保证不被判定异常、不被封号，也不保证在每个游戏版本或战斗中有效。限频是为了稳定，不是伪装真人。",
+            "你可以关闭本窗口退出程序，不使用本工具。",
+        ]
+        for text in rule_lines:
+            tk.Label(
+                rules_inner,
+                text="• " + text,
+                font=self.fonts["small"],
+                bg=C["card"],
+                fg=C["muted"],
+                justify="left",
+                anchor="w",
+                wraplength=self.S(640),
+            ).pack(fill="x", anchor="w", pady=(self.S(4), 0))
+
+        footer = tk.Frame(body, bg=C["bg"])
+        footer.pack(fill="x", side="bottom", pady=(self.S(12), 0))
+        self._risk_count_label = tk.Label(
+            body,
+            text="请仔细阅读以上提示，5 秒后可以继续…",
+            font=self.fonts["small_bold"],
+            bg=C["bg"],
+            fg=C["blue"],
+            anchor="w",
+        )
+        self._risk_count_label.pack(fill="x", side="bottom", anchor="w", pady=(self.S(8), 0))
+        self._risk_accept_btn = self._button(
+            footer,
+            "我已阅读并同意，继续使用",
+            self._accept_risk_gate,
+            kind="primary",
+            padx=self.S(18),
+            pady=self.S(8),
+        )
+        self._risk_accept_btn.pack(side="right")
+        self._set_button_enabled(self._risk_accept_btn, False)
+        self._button(
+            footer,
+            "不同意，退出程序",
+            self._decline_risk_gate,
+            small=True,
+            padx=self.S(12),
+            pady=self.S(8),
+        ).pack(side="right", padx=(0, self.S(8)))
+
+        try:
+            self.attributes("-disabled", True)
+        except tk.TclError:
+            pass
+        self._show_dialog(dialog, 720, 650)
+        self._harden_window_painting(dialog)
+        dialog.grab_set()
+        try:
+            dialog.focus_force()
+            dialog.lift()
+        except tk.TclError:
+            pass
+        self._risk_deadline = time.monotonic() + RISK_DWELL_SECONDS
+        self._risk_countdown_job = self.after(100, self._update_risk_countdown)
+
+    def _update_risk_countdown(self) -> None:
+        self._risk_countdown_job = None
+        if not self._risk_gate_active:
+            return
+        dialog = self._risk_dialog
+        if dialog is None:
+            return
+        try:
+            if not dialog.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        remaining = self._risk_deadline - time.monotonic()
+        if remaining > 0:
+            seconds = int(remaining) + 1
+            if self._risk_count_label is not None:
+                self._risk_count_label.configure(
+                    text=f"请仔细阅读以上风险与边界提示，{seconds} 秒后可以继续…"
+                )
+            try:
+                self._risk_countdown_job = self.after(100, self._update_risk_countdown)
+            except tk.TclError:
+                pass
+            return
+        if self._risk_count_label is not None:
+            self._risk_count_label.configure(
+                text="已满 5 秒：点击“我已阅读并同意”继续，或关闭窗口退出。"
+            )
+        if self._risk_accept_btn is not None:
+            self._set_button_enabled(self._risk_accept_btn, True)
+            self._risk_accept_btn.configure(text="我已阅读并同意，继续使用")
+
+    def _close_risk_dialog(self) -> None:
+        self._risk_gate_active = False
+        if self._risk_countdown_job is not None:
+            try:
+                self.after_cancel(self._risk_countdown_job)
+            except tk.TclError:
+                pass
+            self._risk_countdown_job = None
+        dialog = self._risk_dialog
+        self._risk_dialog = None
+        self._risk_accept_btn = None
+        self._risk_count_label = None
+        if dialog is not None:
+            try:
+                dialog.grab_release()
+            except tk.TclError:
+                pass
+            try:
+                dialog.destroy()
+            except tk.TclError:
+                pass
+        try:
+            self.attributes("-disabled", False)
+        except tk.TclError:
+            pass
+
+    def _accept_risk_gate(self) -> None:
+        if not self._risk_gate_active:
+            return
+        if time.monotonic() < self._risk_deadline:
+            # 5 秒阅读停留时间未到，不接受任何脚本/键盘绕过。
+            return
+        self.cfg.risk_ack_version = RISK_ACK_VERSION
+        self._close_risk_dialog()
+        self._save_config(quiet=True)
+        self._log("已确认首次使用风险提示，继续使用。", "info")
+        try:
+            self.lift()
+            self.focus_force()
+        except tk.TclError:
+            pass
+
+    def _decline_risk_gate(self) -> None:
+        if not self._risk_gate_active:
+            return
+        self._risk_gate_active = False
+        if self._risk_countdown_job is not None:
+            try:
+                self.after_cancel(self._risk_countdown_job)
+            except tk.TclError:
+                pass
+            self._risk_countdown_job = None
+        self._on_close()
 
     # ------------------------------------------------------------------ 弹窗
     def _make_dialog(self, title: str) -> tk.Toplevel:
@@ -667,6 +1031,7 @@ class SyncApp(tk.Tk):
         y = max(self.S(10), min(y, screen_h - height - self.S(60)))
         dialog.geometry(f"{width}x{height}+{x}+{y}")
         dialog.deiconify()
+        self._harden_window_painting(dialog)
         dialog.lift()
         try:
             dialog.focus_set()
@@ -1137,6 +1502,7 @@ class SyncApp(tk.Tk):
                 sync_mouse=bool(self.sync_mouse_var.get()),
                 sync_wheel=bool(self.sync_wheel_var.get()),
                 geometry=self._current_geometry(),
+                risk_ack_version=self.cfg.risk_ack_version,
             ).normalized()
             self.cfg = cfg
             cfg.save()
@@ -1774,6 +2140,8 @@ class SyncApp(tk.Tk):
     def _start_sync(self, *, source: str = "button") -> None:
         if self._closing:
             return
+        if self._risk_gate_active:
+            return
         if self._engine is not None and self._engine.running:
             return
         if self._engine is not None:
@@ -1942,6 +2310,8 @@ class SyncApp(tk.Tk):
 
     # ------------------------------------------------------------------ 运行轮询
     def _poll_hotkeys(self) -> None:
+        if self._risk_gate_active:
+            return
         ctrl = winapi.is_key_down(winapi.VK_CONTROL)
         alt = winapi.is_key_down(winapi.VK_MENU)
         f8 = bool(ctrl and alt and winapi.is_key_down(winapi.VK_F8))
@@ -2051,7 +2421,7 @@ class SyncApp(tk.Tk):
         except Exception as exc:
             self._log(f"界面定时任务异常：{type(exc).__name__}: {exc}", "error")
         if not self._closing:
-            self.after(80, self._tick)
+            self._tick_job = self.after(80, self._tick)
 
     # ------------------------------------------------------------------ 安全测试窗口
     def _launch_lab(self) -> None:
@@ -2084,6 +2454,15 @@ class SyncApp(tk.Tk):
         if self._closing:
             return
         self._closing = True
+        for job in (self._risk_countdown_job, self._render_keepalive_job, self._tick_job):
+            if job is not None:
+                try:
+                    self.after_cancel(job)
+                except tk.TclError:
+                    pass
+        self._risk_countdown_job = None
+        self._render_keepalive_job = None
+        self._tick_job = None
         try:
             self._save_config(quiet=True)
             engine = self._engine
