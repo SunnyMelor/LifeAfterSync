@@ -12,9 +12,15 @@ from pathlib import Path
 import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import messagebox
+from tkinter import ttk
 
 from . import winapi
-from .config import RISK_ACK_VERSION, AppConfig
+from .config import (
+    RISK_ACK_VERSION,
+    THEME_CHOICES,
+    THEME_LIGHT,
+    AppConfig,
+)
 from .discovery import (
     MAX_COMPANIONS,
     WindowInfo,
@@ -31,38 +37,134 @@ from .paths import (
 )
 from .ratelimit import get_rate_profile
 
-GITHUB_URL = "https://github.com/SunnyMelor"
+GITHUB_URL = "https://github.com/SunnyMelor/LifeAfterSync"
 RISK_DWELL_SECONDS = 5.0
 RENDER_KEEPALIVE_MS = 120
 
 
-C = {
-    "bg": "#F1F4F9",
+# shadcn 风格语义色板：中性色表面 + Happy Hues 的紫色主色/珊瑚红/绿色强调色。
+# 每个键都是一个“角色”，切换主题时按角色整体替换，组件上不会残留旧主题的硬编码颜色。
+LIGHT_THEME = {
+    "bg": "#F4F4F5",
     "card": "#FFFFFF",
-    "border": "#DCE3EE",
-    "text": "#16243A",
-    "muted": "#64748B",
-    "subtle": "#8D9BB0",
-    "blue": "#1F5FD1",
-    "blue_hover": "#174FB4",
-    "blue_soft": "#EAF2FF",
-    "green": "#0B8F65",
-    "green_soft": "#E5F6EE",
-    "amber": "#A15C08",
-    "amber_bg": "#FFF5E2",
-    "amber_border": "#F1D49F",
-    "red": "#C53A3A",
-    "red_hover": "#A92E2E",
-    "red_bg": "#FDECEC",
-    "red_border": "#F4C6C6",
-    "row_alt": "#F8FAFD",
-    "select": "#EAF2FF",
-    "log_bg": "#0F1A2C",
-    "log_fg": "#D8E4F4",
-    "log_ok": "#8DE2B7",
-    "log_warn": "#FFD18C",
-    "log_err": "#FF9D9D",
+    "border": "#E4E4E7",
+    "text": "#2B2C34",
+    "muted": "#5C6070",
+    "subtle": "#6E727D",
+    "blue": "#6246EA",
+    "blue_hover": "#5136D4",
+    "blue_soft": "#EEEBFF",
+    "accent_text": "#5F42E4",
+    "green": "#167A57",
+    "green_soft": "#E6F5EE",
+    "amber": "#9A5B06",
+    "amber_bg": "#FFF6E5",
+    "amber_border": "#EBCF9B",
+    "red": "#D33F49",
+    "red_hover": "#B8323B",
+    "red_bg": "#FDF0F0",
+    "red_border": "#F1C6C9",
+    "row_alt": "#FAFAFB",
+    "select": "#EEEBFF",
+    "log_bg": "#1B1B22",
+    "log_fg": "#E6E6EB",
+    "log_ok": "#71DFA5",
+    "log_warn": "#F5CD7B",
+    "log_err": "#FF9E9E",
+    "on_primary": "#FFFFFE",
+    "primary_disabled_bg": "#C8BCF5",
+    "primary_disabled_fg": "#FFFFFE",
+    "on_danger": "#FFFFFE",
+    "danger_disabled_bg": "#E9C0C2",
+    "danger_disabled_fg": "#FFFFFE",
+    "secondary_bg": "#EBEBEF",
+    "secondary_hover": "#DFDFE5",
+    "secondary_disabled_bg": "#F0F0F2",
+    "secondary_disabled_fg": "#A6A6B1",
+    "warning_bg": "#F9E8C5",
+    "warning_hover": "#F2D9A5",
+    "warning_fg": "#684205",
+    "warning_disabled_bg": "#F1EDE5",
+    "warning_disabled_fg": "#ADA394",
+    "ghost_hover": "#EAEAEE",
+    "ghost_disabled_fg": "#C0C0C9",
+    "badge_bg": "#E8E8ED",
+    "amber_text": "#5E3E12",
+    "log_select": "#3A5B97",
+    "status_idle": "#8B9AB0",
+    "status_warn": "#C4810F",
 }
+
+DARK_THEME = {
+    "bg": "#16161A",
+    "card": "#1E1E24",
+    "border": "#2D2D37",
+    "text": "#F8F8FA",
+    "muted": "#9BA3B4",
+    "subtle": "#868B99",
+    "blue": "#7F5AF0",
+    "blue_hover": "#9274F5",
+    "blue_soft": "#28233F",
+    "accent_text": "#B29AFF",
+    "green": "#2CB67D",
+    "green_soft": "#182E26",
+    "amber": "#EDB964",
+    "amber_bg": "#2B2417",
+    "amber_border": "#594827",
+    "red": "#F07178",
+    "red_hover": "#FF8B91",
+    "red_bg": "#2D1D20",
+    "red_border": "#5C3235",
+    "row_alt": "#1A1A20",
+    "select": "#28233F",
+    "log_bg": "#0F0F14",
+    "log_fg": "#D4D4D8",
+    "log_ok": "#7DDDA4",
+    "log_warn": "#F3CC7E",
+    "log_err": "#FF9B9B",
+    "on_primary": "#FFFFFE",
+    "primary_disabled_bg": "#3A3460",
+    "primary_disabled_fg": "#FFFFFE",
+    "on_danger": "#FFFFFE",
+    "danger_disabled_bg": "#4A2C2F",
+    "danger_disabled_fg": "#FFFFFE",
+    "secondary_bg": "#27272E",
+    "secondary_hover": "#32323B",
+    "secondary_disabled_bg": "#202027",
+    "secondary_disabled_fg": "#5F6470",
+    "warning_bg": "#3A2F1C",
+    "warning_hover": "#483B23",
+    "warning_fg": "#F1CD8D",
+    "warning_disabled_bg": "#2B2620",
+    "warning_disabled_fg": "#8D806C",
+    "ghost_hover": "#282830",
+    "ghost_disabled_fg": "#484B56",
+    "badge_bg": "#262630",
+    "amber_text": "#D3B482",
+    "log_select": "#324B7A",
+    "status_idle": "#6F7A8D",
+    "status_warn": "#E0A233",
+}
+
+THEMES: dict[str, dict[str, str]] = {"light": LIGHT_THEME, "dark": DARK_THEME}
+# 运行期始终原地更新这一份语义色板，现有代码里的 C["..."] 都会读到当前主题。
+C: dict[str, str] = dict(LIGHT_THEME)
+
+THEME_COLOR_OPTIONS = (
+    "background",
+    "foreground",
+    "activebackground",
+    "activeforeground",
+    "disabledforeground",
+    "highlightbackground",
+    "highlightcolor",
+    "selectcolor",
+    "insertbackground",
+    "selectbackground",
+    "inactiveselectbackground",
+    "readonlybackground",
+    "troughcolor",
+)
 
 
 def select_all_companion_hwnds(
@@ -97,6 +199,9 @@ class SyncApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.cfg = AppConfig.load()
+        self.theme_name = self.cfg.theme if self.cfg.theme in THEMES else THEME_LIGHT
+        C.clear()
+        C.update(THEMES[self.theme_name])
         self.dpi = winapi.get_system_dpi()
         self._scale = max(1.0, min(1.35, self.dpi / 96.0))
         try:
@@ -191,8 +296,20 @@ class SyncApp(tk.Tk):
         self._settings_dialog: tk.Toplevel | None = None
         self._log_dialog: tk.Toplevel | None = None
         self._help_dialog: tk.Toplevel | None = None
+        self._github_hovered = False
+        self._github_photo_cache: dict[tuple[str, bool], tk.PhotoImage] = {}
 
-    def _card(self, parent: tk.Widget, *, bg: str = C["card"], border: str = C["border"]) -> tk.Frame:
+    def _card(
+        self,
+        parent: tk.Widget,
+        *,
+        bg: str | None = None,
+        border: str | None = None,
+    ) -> tk.Frame:
+        # 默认值必须在调用时解析；若写成 def _card(..., bg=C["card"])，它会在模块导入时
+        # 绑定到浅色主题，切换主题后再新建的弹窗卡片就会残留浅色底。
+        bg = C["card"] if bg is None else bg
+        border = C["border"] if border is None else border
         return tk.Frame(
             parent,
             bg=bg,
@@ -201,6 +318,46 @@ class SyncApp(tk.Tk):
             highlightthickness=1,
             bd=0,
         )
+
+    def _button_palette(self, kind: str) -> dict[str, str]:
+        palettes = {
+            "primary": {
+                "bg": C["blue"],
+                "hover": C["blue_hover"],
+                "fg": C["on_primary"],
+                "disabled_bg": C["primary_disabled_bg"],
+                "disabled_fg": C["primary_disabled_fg"],
+            },
+            "danger": {
+                "bg": C["red"],
+                "hover": C["red_hover"],
+                "fg": C["on_danger"],
+                "disabled_bg": C["danger_disabled_bg"],
+                "disabled_fg": C["danger_disabled_fg"],
+            },
+            "secondary": {
+                "bg": C["secondary_bg"],
+                "hover": C["secondary_hover"],
+                "fg": C["text"],
+                "disabled_bg": C["secondary_disabled_bg"],
+                "disabled_fg": C["secondary_disabled_fg"],
+            },
+            "warning": {
+                "bg": C["warning_bg"],
+                "hover": C["warning_hover"],
+                "fg": C["warning_fg"],
+                "disabled_bg": C["warning_disabled_bg"],
+                "disabled_fg": C["warning_disabled_fg"],
+            },
+            "ghost": {
+                "bg": C["card"],
+                "hover": C["ghost_hover"],
+                "fg": C["muted"],
+                "disabled_bg": C["card"],
+                "disabled_fg": C["ghost_disabled_fg"],
+            },
+        }
+        return dict(palettes.get(kind, palettes["secondary"]))
 
     def _button(
         self,
@@ -213,44 +370,7 @@ class SyncApp(tk.Tk):
         padx: int | None = None,
         pady: int | None = None,
     ) -> tk.Button:
-        palettes = {
-            "primary": {
-                "bg": C["blue"],
-                "hover": C["blue_hover"],
-                "fg": "#FFFFFF",
-                "disabled_bg": "#9DB9EA",
-                "disabled_fg": "#FFFFFF",
-            },
-            "danger": {
-                "bg": C["red"],
-                "hover": C["red_hover"],
-                "fg": "#FFFFFF",
-                "disabled_bg": "#E7CACA",
-                "disabled_fg": "#FFFFFF",
-            },
-            "secondary": {
-                "bg": "#E8EEF7",
-                "hover": "#DCE6F3",
-                "fg": C["text"],
-                "disabled_bg": "#EEF2F7",
-                "disabled_fg": "#A2AEBE",
-            },
-            "warning": {
-                "bg": "#FBE5C0",
-                "hover": "#F6D7A2",
-                "fg": "#744506",
-                "disabled_bg": "#F3EEE6",
-                "disabled_fg": "#AFA598",
-            },
-            "ghost": {
-                "bg": C["card"],
-                "hover": "#EDF3FB",
-                "fg": C["muted"],
-                "disabled_bg": C["card"],
-                "disabled_fg": "#BAC5D3",
-            },
-        }
-        palette = palettes[kind]
+        palette = self._button_palette(kind)
         button = tk.Button(
             parent,
             text=text,
@@ -269,6 +389,7 @@ class SyncApp(tk.Tk):
             pady=self.S(pady if pady is not None else (4 if small else 8)),
         )
         button._sync_palette = palette  # type: ignore[attr-defined]
+        button._sync_kind = kind  # type: ignore[attr-defined]
         button.bind("<Enter>", lambda _e, b=button: self._button_hover(b, True))
         button.bind("<Leave>", lambda _e, b=button: self._button_hover(b, False))
         return button
@@ -347,6 +468,7 @@ class SyncApp(tk.Tk):
         self.sync_mouse_var = tk.BooleanVar(value=self.cfg.sync_mouse)
         self.sync_wheel_var = tk.BooleanVar(value=self.cfg.sync_wheel)
         self.main_var = tk.StringVar(value="")
+        self._init_ttk_styles()
 
         container = tk.Frame(self, bg=C["bg"])
         container.pack(fill="both", expand=True, padx=self.S(22), pady=self.S(15))
@@ -358,6 +480,52 @@ class SyncApp(tk.Tk):
         windows_card.pack(fill="both", expand=True, pady=(self.S(10), 0))
         self._build_log_dialog()
         self._apply_config_to_variables()
+
+    def _init_ttk_styles(self) -> None:
+        self._ttk_style = ttk.Style(self)
+        try:
+            self._ttk_style.theme_use("clam")
+        except tk.TclError:
+            pass
+        self._apply_ttk_styles()
+
+    def _apply_ttk_styles(self) -> None:
+        """clam 主题支持自定义颜色，替换 Windows 原生白色滚动条以适配深色模式。"""
+        style = getattr(self, "_ttk_style", None)
+        if style is None:
+            return
+        style.configure(
+            "Sync.Vertical.TScrollbar",
+            troughcolor=C["bg"],
+            background=C["secondary_bg"],
+            bordercolor=C["bg"],
+            lightcolor=C["secondary_bg"],
+            darkcolor=C["secondary_bg"],
+            arrowcolor=C["muted"],
+            gripcount=0,
+            arrowsize=self.S(10),
+        )
+        style.map(
+            "Sync.Vertical.TScrollbar",
+            background=[("active", C["secondary_hover"]), ("pressed", C["secondary_hover"])],
+            arrowcolor=[("active", C["text"])],
+        )
+        style.configure(
+            "SyncLog.Vertical.TScrollbar",
+            troughcolor=C["log_bg"],
+            background=C["log_select"],
+            bordercolor=C["log_bg"],
+            lightcolor=C["log_select"],
+            darkcolor=C["log_select"],
+            arrowcolor=C["log_fg"],
+            gripcount=0,
+            arrowsize=self.S(10),
+        )
+        style.map(
+            "SyncLog.Vertical.TScrollbar",
+            background=[("active", C["blue"]), ("pressed", C["blue"])],
+            arrowcolor=[("active", C["text"])],
+        )
 
     def _build_header(self, parent: tk.Frame) -> None:
         header = tk.Frame(parent, bg=C["bg"])
@@ -381,16 +549,26 @@ class SyncApp(tk.Tk):
 
         right = tk.Frame(header, bg=C["bg"])
         right.pack(side="right", anchor="n")
+        self.theme_btn = self._button(
+            right,
+            "",
+            self._toggle_theme,
+            kind="ghost",
+            small=True,
+            padx=self.S(10),
+            pady=self.S(5),
+        )
+        self.theme_btn.grid(row=0, column=0, sticky="e", padx=(0, self.S(6)))
         self.permission_badge = tk.Label(
             right,
             text="检查权限…",
             font=self.fonts["small_bold"],
-            bg="#E9EEF6",
+            bg=C["badge_bg"],
             fg=C["muted"],
             padx=self.S(10),
             pady=self.S(5),
         )
-        self.permission_badge.grid(row=0, column=1, sticky="e")
+        self.permission_badge.grid(row=0, column=2, sticky="e")
         self.admin_btn = self._button(
             right,
             "以管理员身份重启",
@@ -400,8 +578,9 @@ class SyncApp(tk.Tk):
             padx=self.S(10),
             pady=self.S(5),
         )
-        self.admin_btn.grid(row=0, column=0, sticky="e", padx=(0, self.S(8)))
+        self.admin_btn.grid(row=0, column=1, sticky="e", padx=(0, self.S(8)))
         self.admin_btn.grid_remove()
+        self._update_theme_button()
 
     def _build_status(self, parent: tk.Frame) -> None:
         card = self._card(parent)
@@ -528,7 +707,7 @@ class SyncApp(tk.Tk):
             text="已选：主窗 0 个 · 副窗 0 个",
             font=self.fonts["small_bold"],
             bg=C["card"],
-            fg=C["blue"],
+            fg=C["accent_text"],
             anchor="w",
         )
         self.selection_summary.pack(side="left")
@@ -551,8 +730,11 @@ class SyncApp(tk.Tk):
             height=self.S(330),
         )
         self.win_canvas.pack(side="left", fill="both", expand=True)
-        self.win_scrollbar = tk.Scrollbar(
-            list_frame, orient="vertical", command=self.win_canvas.yview
+        self.win_scrollbar = ttk.Scrollbar(
+            list_frame,
+            orient="vertical",
+            command=self.win_canvas.yview,
+            style="Sync.Vertical.TScrollbar",
         )
         self.win_scrollbar.pack(side="right", fill="y")
         self.win_canvas.configure(yscrollcommand=self.win_scrollbar.set)
@@ -623,17 +805,24 @@ class SyncApp(tk.Tk):
             fg=C["subtle"],
             anchor="w",
         ).pack(anchor="w", pady=(self.S(2), 0))
+        github_icon = self._github_icon_image(self.theme_name, False)
         self.github_link = tk.Label(
             left,
-            text=f"GitHub：{GITHUB_URL}",
-            font=self.fonts["tiny"],
+            text="GitHub",
+            image=github_icon,
+            compound="left",
+            font=self.fonts["small"],
             bg=C["bg"],
-            fg="#2B5FA8",
+            fg=C["muted"],
             cursor="hand2",
             anchor="w",
+            bd=0,
+            highlightthickness=0,
         )
-        self.github_link.pack(anchor="w", pady=(self.S(2), 0))
+        self.github_link.pack(anchor="w", pady=(self.S(4), 0))
         self.github_link.bind("<Button-1>", self._open_github)
+        self.github_link.bind("<Enter>", lambda _e: self._set_github_hover(True))
+        self.github_link.bind("<Leave>", lambda _e: self._set_github_hover(False))
 
         actions = tk.Frame(bottom, bg=C["bg"])
         actions.pack(side="right", anchor="s")
@@ -664,6 +853,138 @@ class SyncApp(tk.Tk):
             pass
         return "break"
 
+    def _github_icon_image(self, theme: str, hovered: bool) -> tk.PhotoImage | None:
+        key = (theme, hovered)
+        cached = self._github_photo_cache.get(key)
+        if cached is not None:
+            return cached
+        suffix = "-hover" if hovered else ""
+        path = resource_path("assets", f"github-mark-{theme}{suffix}.png")
+        try:
+            image = tk.PhotoImage(master=self, file=str(path))
+        except (tk.TclError, OSError):
+            return None
+        self._github_photo_cache[key] = image
+        return image
+
+    def _set_github_hover(self, hovered: bool) -> None:
+        self._github_hovered = hovered
+        if not hasattr(self, "github_link"):
+            return
+        try:
+            image = self._github_icon_image(self.theme_name, hovered)
+            if image is not None:
+                self.github_link.configure(image=image)
+            self.github_link.configure(fg=C["accent_text"] if hovered else C["muted"])
+        except tk.TclError:
+            pass
+
+    # ------------------------------------------------------------------ 日夜双主题（shadcn 语义色板）
+    def _update_theme_button(self) -> None:
+        if not hasattr(self, "theme_btn"):
+            return
+        text = "浅色模式" if self.theme_name == "dark" else "深色模式"
+        self.theme_btn.configure(text=text)
+
+    def _toggle_theme(self) -> None:
+        if getattr(self, "_risk_gate_active", False):
+            return
+        self._set_theme("light" if self.theme_name == "dark" else "dark")
+
+    def _iter_widget_tree(self):
+        """深度优先遍历根窗口及所有 Toplevel/子控件（含隐藏的弹窗）。"""
+        stack: list[tk.Widget] = [self]
+        while stack:
+            widget = stack.pop()
+            yield widget
+            try:
+                stack.extend(widget.winfo_children())
+            except tk.TclError:
+                pass
+
+    def _apply_theme_to_widgets(self, old: dict[str, str]) -> None:
+        """把旧色板的颜色按“角色”映射到新色板，覆盖所有主窗与弹窗控件。"""
+        old_roles = {value.upper(): role for role, value in old.items()}
+        for widget in list(self._iter_widget_tree()):
+            for option in THEME_COLOR_OPTIONS:
+                try:
+                    value = str(widget.cget(option))
+                except tk.TclError:
+                    continue
+                role = old_roles.get(value.upper())
+                if role is None:
+                    continue
+                try:
+                    widget.configure(**{option: C[role]})
+                except tk.TclError:
+                    pass
+            if isinstance(widget, tk.Canvas):
+                for item in widget.find_all():
+                    for option in ("fill", "outline"):
+                        try:
+                            value = str(widget.itemcget(item, option))
+                        except tk.TclError:
+                            continue
+                        role = old_roles.get(value.upper())
+                        if role is not None:
+                            try:
+                                widget.itemconfigure(item, **{option: C[role]})
+                            except tk.TclError:
+                                pass
+            kind = getattr(widget, "_sync_kind", None)
+            if kind is not None:
+                palette = self._button_palette(kind)
+                widget._sync_palette = palette  # type: ignore[attr-defined]
+                try:
+                    if str(widget.cget("state")) == "disabled":
+                        widget.configure(bg=palette["disabled_bg"], fg=palette["disabled_fg"])
+                    else:
+                        widget.configure(bg=palette["bg"], fg=palette["fg"])
+                except tk.TclError:
+                    pass
+
+    def _apply_log_tag_colors(self) -> None:
+        if not hasattr(self, "log_text"):
+            return
+        try:
+            self.log_text.tag_configure("info", foreground=C["log_fg"])
+            self.log_text.tag_configure("ok", foreground=C["log_ok"])
+            self.log_text.tag_configure("warn", foreground=C["log_warn"])
+            self.log_text.tag_configure("error", foreground=C["log_err"])
+        except tk.TclError:
+            pass
+
+    def _set_theme(self, theme: str, *, persist: bool = True) -> None:
+        theme = theme if theme in THEMES else THEME_LIGHT
+        old = dict(C)
+        new = THEMES[theme]
+        self.theme_name = theme
+        self.cfg.theme = theme
+        if old != new:
+            C.clear()
+            C.update(new)
+            self._apply_theme_to_widgets(old)
+            self._apply_log_tag_colors()
+            self._apply_ttk_styles()
+            self._last_status_key = None
+            self._set_github_hover(self._github_hovered)
+            self._update_theme_button()
+            if hasattr(self, "_option_controls"):
+                self._refresh_option_hints()
+            for widget in list(self._iter_widget_tree()):
+                if isinstance(widget, (tk.Tk, tk.Toplevel)):
+                    try:
+                        if widget.winfo_exists():
+                            self._harden_window_painting(widget)
+                    except tk.TclError:
+                        pass
+            if self._engine is not None:
+                self._tick_engine_status()
+            else:
+                self._update_idle_status()
+        if persist:
+            self._save_config(quiet=True)
+
     # ------------------------------------------------------------------ 渲染保活（防切出切回黑框）
     def _harden_window_painting(self, widget) -> int:
         """给窗口类设置浅色擦除画刷并关闭 DWM 过渡，返回根 HWND。"""
@@ -676,6 +997,7 @@ class SyncApp(tk.Tk):
             red, green, blue = (int(bg[i : i + 2], 16) for i in (1, 3, 5))
             winapi.set_window_class_background(hwnd, red, green, blue)
             winapi.disable_dwm_transitions(hwnd)
+            winapi.set_window_dark_mode(hwnd, self.theme_name == "dark")
             return hwnd
         except Exception:
             return 0
@@ -824,7 +1146,7 @@ class SyncApp(tk.Tk):
                 text=text,
                 font=self.fonts["body"],
                 bg=C["amber_bg"],
-                fg="#5E3E12",
+                fg=C["amber_text"],
                 justify="left",
                 anchor="w",
                 wraplength=self.S(628),
@@ -867,7 +1189,7 @@ class SyncApp(tk.Tk):
             text="请仔细阅读以上提示，5 秒后可以继续…",
             font=self.fonts["small_bold"],
             bg=C["bg"],
-            fg=C["blue"],
+            fg=C["accent_text"],
             anchor="w",
         )
         self._risk_count_label.pack(fill="x", side="bottom", anchor="w", pady=(self.S(8), 0))
@@ -1105,7 +1427,7 @@ class SyncApp(tk.Tk):
             bg=C["log_bg"],
             fg=C["log_fg"],
             insertbackground=C["log_fg"],
-            selectbackground="#365B96",
+            selectbackground=C["log_select"],
             font=self.fonts["log"],
             relief="flat",
             bd=0,
@@ -1118,8 +1440,11 @@ class SyncApp(tk.Tk):
             state="disabled",
         )
         self.log_text.pack(side="left", fill="both", expand=True)
-        self.log_scrollbar = tk.Scrollbar(
-            text_frame, orient="vertical", command=self.log_text.yview
+        self.log_scrollbar = ttk.Scrollbar(
+            text_frame,
+            orient="vertical",
+            command=self.log_text.yview,
+            style="SyncLog.Vertical.TScrollbar",
         )
         self.log_scrollbar.pack(side="right", fill="y")
         self.log_text.configure(yscrollcommand=self.log_scrollbar.set)
@@ -1359,7 +1684,7 @@ class SyncApp(tk.Tk):
                 text=text,
                 font=self.fonts["small"],
                 bg=C["amber_bg"],
-                fg="#69491C",
+                fg=C["amber_text"],
                 justify="left",
                 anchor="w",
                 wraplength=self.S(600),
@@ -1503,6 +1828,7 @@ class SyncApp(tk.Tk):
                 sync_wheel=bool(self.sync_wheel_var.get()),
                 geometry=self._current_geometry(),
                 risk_ack_version=self.cfg.risk_ack_version,
+                theme=self.theme_name,
             ).normalized()
             self.cfg = cfg
             cfg.save()
@@ -1521,7 +1847,7 @@ class SyncApp(tk.Tk):
                     "短按（≤0.55 秒）和滚轮；不支持拖拽、按住移动、组合键/自动重复。"
                     "操作后请等约 0.5 秒再继续输入，主窗失焦会自动停止。"
                 ),
-                fg="#93510A",
+                fg=C["amber"],
             )
         else:
             self.mode_hint.configure(
@@ -1626,7 +1952,7 @@ class SyncApp(tk.Tk):
         if self._validation_message:
             self._set_status("无法开始", self._validation_message, C["red"], detail_color=C["red"])
         else:
-            self._set_status("待机", self._idle_detail(), "#8B9AB0")
+            self._set_status("待机", self._idle_detail(), C["status_idle"])
         self._update_selection_stats()
 
     # ------------------------------------------------------------------ 窗口列表
@@ -1853,9 +2179,9 @@ class SyncApp(tk.Tk):
         if window.minimized:
             badge_fg = C["subtle"]
         elif window.kind == "mocklab":
-            badge_fg = C["blue"]
+            badge_fg = C["accent_text"]
         elif window.verified and window.verification == "manual":
-            badge_fg = C["blue"]
+            badge_fg = C["accent_text"]
         elif window.verified:
             badge_fg = C["green"]
         else:
@@ -2063,7 +2389,7 @@ class SyncApp(tk.Tk):
         elif needs_admin:
             text, bg, fg = "需管理员权限", C["amber_bg"], C["amber"]
         else:
-            text, bg, fg = "普通权限", "#E9EEF6", C["muted"]
+            text, bg, fg = "普通权限", C["badge_bg"], C["muted"]
         self.permission_badge.configure(text=text, bg=bg, fg=fg)
         if needs_admin and current < 0x3000:
             self.admin_btn.grid()
@@ -2390,7 +2716,7 @@ class SyncApp(tk.Tk):
             self._set_status(
                 "已暂停 · 等待主窗口",
                 "主窗口失焦时不会继续投递键盘。切回主窗口并在游戏画面内操作即可继续。",
-                "#D48A15",
+                C["status_warn"],
             )
         else:
             detail = "请切回主窗口并在游戏画面内操作。"
@@ -2399,7 +2725,7 @@ class SyncApp(tk.Tk):
             self._set_status(
                 "已就绪 · 等待主窗口",
                 detail,
-                "#D48A15",
+                C["status_warn"],
             )
 
     def _drain_engine_messages(self) -> None:

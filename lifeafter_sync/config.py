@@ -10,7 +10,12 @@ from .paths import config_path
 
 
 _GEOMETRY_RE = re.compile(r"^\d{2,5}x\d{2,5}([+-]\d{1,5}[+-]\d{1,5})?$")
+# 只确认一次：首次同意后永久保存为 1，后续启动（包括升级）都忽略风险提示。
+# 除非未来确实需要用户重新确认新的风险条款，否则不要递增这个版本号。
 RISK_ACK_VERSION = 1
+THEME_LIGHT = "light"
+THEME_DARK = "dark"
+THEME_CHOICES = (THEME_LIGHT, THEME_DARK)
 
 
 @dataclass
@@ -22,6 +27,7 @@ class AppConfig:
     sync_wheel: bool = True
     geometry: str = ""
     risk_ack_version: int = 0
+    theme: str = THEME_LIGHT
 
     def normalized(self) -> "AppConfig":
         """把损坏/旧版配置宽松地收敛到合法值，绝不让坏配置阻止启动。"""
@@ -35,6 +41,7 @@ class AppConfig:
         if isinstance(self.risk_ack_version, bool):
             ack = 0
         ack = max(0, min(RISK_ACK_VERSION, ack))
+        theme = self.theme if self.theme in THEME_CHOICES else THEME_LIGHT
         return AppConfig(
             mode=mode,
             rate=rate,
@@ -43,6 +50,7 @@ class AppConfig:
             sync_wheel=bool(self.sync_wheel),
             geometry=geometry,
             risk_ack_version=ack,
+            theme=theme,
         )
 
     @classmethod
@@ -60,6 +68,7 @@ class AppConfig:
                 sync_wheel=raw.get("sync_wheel", True),
                 geometry=raw.get("geometry", ""),
                 risk_ack_version=raw.get("risk_ack_version", 0),
+                theme=raw.get("theme", THEME_LIGHT),
             )
             return config.normalized()
         except (OSError, ValueError, TypeError):

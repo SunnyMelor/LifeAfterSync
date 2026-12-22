@@ -14,15 +14,17 @@
 
 > **v1.6.0 一键全选副窗**：在“选择窗口”标题栏新增 **“全选副窗”** 按钮。会一次勾选所有已确认、未最小化、且不是主窗口的候选窗口，最多 12 个副窗；已有副窗会保留，只补剩余名额。窗口超过上限时会保留已选满的 12 个，并弹窗/日志提示还有多少个未勾选。未确认或最小化的窗口不会被自动选中。
 
-> **v1.7.0 渲染保活、首次风险提示与 GitHub 链接**：① 把低级键鼠钩子从 Tk 主线程移到独立的 `LifeAfterSyncCapture` 线程，Tk 主线程专职重绘；把 TkTopLevel 的背景擦除画刷设为主题浅色、关闭 DWM 过渡，并在主窗口被遮挡/非前台时每 120 ms 强制 `RedrawWindow` 一次，保持 DWM 表面一直有完整画面，针对“切出切回黑框/卡顿”。② **首次打开**会弹出风险与使用边界提示，倒计时 **5 秒**内“同意”按钮不可点击；不同意或关闭窗口直接退出；同意后写入 `risk_ack_version=1`，以后不再弹出。③ 主界面左下角新增可点击的 `GitHub：https://github.com/SunnyMelor`。详见 [v1.7 记录](docs/v1.7-render-risk-2026-12-22.md) 与 [仓库创建/推送指南](docs/REPOSITORY.md)。
+> **v1.7.0 渲染保活、首次风险提示与 GitHub 链接**：① 把低级键鼠钩子从 Tk 主线程移到独立的 `LifeAfterSyncCapture` 线程，Tk 主线程专职重绘；把 TkTopLevel 的背景擦除画刷设为主题浅色、关闭 DWM 过渡，并在主窗口被遮挡/非前台时每 120 ms 强制 `RedrawWindow` 一次，保持 DWM 表面一直有完整画面，针对“切出切回黑框/卡顿”。② **首次打开**会弹出风险与使用边界提示，倒计时 **5 秒**内“同意”按钮不可点击；不同意或关闭窗口直接退出；同意后写入 `risk_ack_version=1`，以后不再弹出。③ 主界面左下角新增可点击的 `GitHub：https://github.com/SunnyMelor`。详见 [v1.7 记录](docs/v1.7-render-risk-2026-12-22.md) 与 [仓库说明](docs/REPOSITORY.md)。
+
+> **v1.8.0 管理员启动、日夜双主题与 GitHub 图标链接**：① 删除了 `启动同步器.cmd` 和 `以管理员身份启动.cmd`，文件夹里只保留一个 `LifeAfterSync.exe` 作为启动入口；exe 内嵌 `requireAdministrator` 清单，双击时默认请求管理员权限。② 风险提示**只在第一次打开时出现**，同意后写入 `risk_ack_version=1` 并永久保留，重启、换主题或升级都不再弹；5 秒阅读等待保持不变。③ 左下角改为 GitHub 图标 + “GitHub”文字的可点击链接，指向 `https://github.com/SunnyMelor/LifeAfterSync`，不再显示长网址。④ 全新 shadcn 风格语义色板：浅色采用 Happy Hues 的紫 `#6246EA` / 近白底，深色采用 `#7F5AF0` / `#16161A`；右上角一键切换“深色模式 / 浅色模式”，选择写入配置，主窗、弹窗、滚动条和标题栏一起换肤。⑤ 仓库已推送并发布。详见 [v1.8 记录](docs/v1.8-theme-admin-2026-12-22.md)。
 
 ---
 
 ## 1. 直接使用
 
-1. 双击 [LifeAfterSync.exe](LifeAfterSync.exe) 或 [启动同步器.cmd](启动同步器.cmd)。
-   - **第一次打开（或旧版本升级后第一次打开）**会先显示“使用前请阅读风险提示”窗口，列出封号风险、不能保证“防封”、本工具做/不做什么。请阅读至少 5 秒；倒计时结束前“同意”按钮是禁用的。点击 **“我已阅读并同意，继续使用”** 才会进入主界面；点击“不同意，退出程序”或关闭风险窗口会直接退出。
-2. 如右上角显示 **“需管理员权限”**，点击 **“以管理员身份重启”**（或在 Windows 的 UAC 提示中确认）。当前机器上的《明日之后》官方 PC 客户端以较高完整性级别运行，普通权限的进程通常无法向它投递输入。
+1. 双击 [LifeAfterSync.exe](LifeAfterSync.exe)。exe 默认以管理员身份启动，Windows 会弹 UAC 确认，请点 **“是”**。
+   - **只有第一次打开**会先显示“使用前请阅读风险提示”窗口，列出封号风险、不能保证“防封”、本工具做/不做什么。请阅读至少 5 秒；倒计时结束前“同意”按钮是禁用的。点击 **“我已阅读并同意，继续使用”** 才会进入主界面；点击“不同意，退出程序”或关闭风险窗口会直接退出。同意后不再显示（重启、换主题、升级都忽略）。
+2. 正常情况下右上角显示 **“管理员权限”**。如果因特殊环境没有提权，会显示 **“需管理员权限”** 和 **“以管理员身份重启”** 按钮，可点击它重新请求 UAC。当前机器上的《明日之后》官方 PC 客户端以较高完整性级别运行，普通权限的进程通常无法向它投递输入。
 3. 先还原所有游戏窗口，点主界面 **“选择窗口”** 标题旁边的 **“刷新”**。然后在每行：
    - 点一个窗口行左侧的 **“主”** 单选按钮，设为操作来源；
    - 勾选 1～**12** 个窗口行的 **“副”** 复选框，设为同步目标（最多 12 个副窗，主窗 + 12 副窗）；
@@ -42,7 +44,9 @@
 
 ![程序界面预览](docs/ui-preview.png)
 
-预览图为程序在安全测试窗口上的实际界面，左下角显示可点击的 `GitHub：https://github.com/SunnyMelor`。弹窗预览：[首次打开的风险提示](docs/ui-risk-preview.png) · [同步设置](docs/ui-settings-preview.png) · [运行日志](docs/ui-log-preview.png) · [使用说明与风险提示](docs/ui-help-preview.png)。
+预览图为程序在安全测试窗口上的实际界面。左下角是 GitHub 图标链接（指向 [SunnyMelor/LifeAfterSync](https://github.com/SunnyMelor/LifeAfterSync)），右上角可一键切换深浅色。
+
+深色模式：[主界面](docs/ui-preview-dark.png) · [同步设置](docs/ui-settings-preview-dark.png) · [运行日志](docs/ui-log-preview-dark.png) · [使用说明与风险提示](docs/ui-help-preview-dark.png) · [首次风险提示](docs/ui-risk-preview-dark.png)。浅色弹窗：[首次打开的风险提示](docs/ui-risk-preview.png) · [同步设置](docs/ui-settings-preview.png) · [运行日志](docs/ui-log-preview.png) · [使用说明与风险提示](docs/ui-help-preview.png)。
 
 ---
 
@@ -98,7 +102,7 @@
 | **前台轮转（实验性）** | 等主窗的单击或按键短按结束后，逐个切副窗用 `SendInput` 完整重放一次，再切回主窗 | 对只认真实前台输入的窗口兼容性可能更好 | 会闪烁焦点、可能卡顿；只支持**干净单击、滚轮和 ≤0.55 秒的按键短按**，**不支持拖拽、按住移动、组合键和按键自动重复**；每次操作后请等 ≥0.5 秒再继续输入；主窗第一次获得焦点后若失焦会自动停止；仍属输入注入，不保证有效或安全 |
 
 **如果“后台消息”发出后游戏毫无反应**，依次检查：
-1. 右上角是否提示“需管理员权限”——是的话先“以管理员身份重启”；
+1. 确认已通过 UAC 以管理员身份启动（右上角显示“管理员权限”）；若是普通权限，点“以管理员身份重启”或关闭后重新双击 exe；
 2. 是否所有窗口都是还原状态、宽高比一致；
 3. 是否点到了主窗的游戏画面区域（标题栏、工具栏不会同步）；
 4. 仍不行再谨慎试用“前台轮转（实验性）”，并先在安全测试窗口验证。它仍可能无效，不能保证绕过游戏对注入输入的限制。
@@ -143,21 +147,22 @@
 ## 3. 界面与操作细节
 
 - **主界面（v1.5.0 起）**：顶部只保留标题、权限徽标和状态/统计；中间是占据大部分空间的 **“选择窗口”** 列表（每行“主”单选、“副”复选，以及识别来源/分辨率），标题栏有 **“刷新” / “安全测试窗口” / “全选副窗”** 三个按钮。**“全选副窗”**（v1.6.0）会一次勾选所有已确认、未最小化、且不是主窗口的候选窗口，上限 12 个副窗；已有副窗会保留，只补剩余名额；超限时保留已选满的 12 个并弹窗提示还有多少未勾选。底部左侧是 **“同步设置…” / “运行日志…” / “使用说明与风险提示…”** 三个弹窗按钮和一行当前设置摘要，右侧是开始/停止按钮。设置、风险提示、日志不再在主界面平铺。
-- **首次打开风险提示（v1.7.0）**：仅当配置里的 `risk_ack_version` 小于当前版本（1）时弹出；旧配置无此字段视为 0，所以升级后第一次打开也会看到。窗口不可用 X 绕过：关闭即退出；主界面在风险层存在期间禁用，热键也不会启动同步；**5 秒**倒计时基于单调时钟，倒计时结束后“我已阅读并同意，继续使用”按钮才启用，点击后写入 `risk_ack_version: 1` 并保存。它是风险告知和明示同意的交互，不能替代法律意见，也不代表账号安全保证。
-- **GitHub 链接（v1.7.0）**：主界面左下角有小号 `GitHub：https://github.com/SunnyMelor` 可点击标签，左键调用系统默认浏览器打开；地址来自 `lifeafter_sync/ui.py` 的 `GITHUB_URL`。目前是个人主页地址，Git 仓库尚未创建，创建与推送步骤见 [docs/REPOSITORY.md](docs/REPOSITORY.md)。
+- **风险提示只显示一次（v1.7.0 起，v1.8.0 明确并保持）**：仅当配置里的 `risk_ack_version` 小于 1 时弹出；旧配置无此字段视为 0。窗口不可用 X 绕过：关闭即退出；主界面在风险层存在期间禁用，热键也不会启动同步；**5 秒**倒计时基于单调时钟，倒计时结束后“我已阅读并同意，继续使用”按钮才启用，点击后写入 `risk_ack_version: 1` 并保存。之后重启、换主题或版本升级都不再显示——`RISK_ACK_VERSION` 保持为 1，不随程序版本递增。它是风险告知和明示同意的交互，不能替代法律意见，也不代表账号安全保证。
+- **GitHub 图标链接（v1.8.0）**：主界面左下角显示 18px GitHub 图标 + “GitHub”文字（不带长网址），左键调用系统默认浏览器打开 <https://github.com/SunnyMelor/LifeAfterSync>；悬停变强调色，浅色/深色主题各有一组着色图标。地址来自 `lifeafter_sync/ui.py` 的 `GITHUB_URL`。
+- **日夜双主题（v1.8.0）**：右上角按钮在“深色模式”和“浅色模式”之间切换。色板是 shadcn 风格语义 token（`background / foreground / card / muted / primary / destructive / border`），参考用户给的 Happy Hues 浅色卡（`#6246EA` 紫、`#2B2C34` 字、近白底）与深色卡（`#7F5AF0` 紫、`#FFFFFE` 标题、`#94A1B2` 段落、`#16161A` 底），并扩展到成功绿 `#167A57` / `#2CB67D`、珊瑚红 `#D33F49` / `#F07178`。切换立即重着色主窗、设置/日志/帮助/风险弹窗、滚动条、日志标签、Canvas 状态点和窗口标题栏（`DwmSetWindowAttribute` 深色标题栏），并写入 `settings.json` 的 `theme`；窗口类擦除画刷同步更新，避免切主题后出现旧底色。
 - **同步设置弹窗**：点主界面底部“同步设置…”打开，包含投递方式（后台消息 / 前台轮转实验性）、频率上限（保守/均衡/流畅）和同步内容（键盘、鼠标点击/拖动、滚轮）。修改后自动保存；同步进行中时选项会锁定，弹窗可用标题栏关闭或“关闭设置”按钮隐藏，主界面底部摘要会即时更新。
 - **运行日志弹窗**：点“运行日志…”打开，深色日志区显示启动、窗口识别、权限提示、投递失败、停止等摘要；同一副窗的同类失败只详细提示一次。弹窗可独立移动/缩放/关闭，关闭只是隐藏，日志仍会继续写入 `%LOCALAPPDATA%\LifeAfterSync\logs\sync.log`。
 - **使用说明与风险提示弹窗**：点底部同名按钮打开，集中显示反作弊/封号风险、操作步骤、热键、12 副窗限制、手动刷新和后台组合键等限制。主界面只在底部保留一行微小风险提示，不再占用整块区域。
 - **状态卡片**：“待机 / 已就绪 · 等待主窗口 / 同步中 / 已暂停 · 等待主窗口 / 投递受阻 / 无法开始”。右上角显示当前权限或“需管理员权限”。
 - **已同步动作**：被限频器接纳并至少成功投递到一个副窗的逻辑动作数；**限频丢弃**：因令牌/最短间隔不足而丢弃的动作数；**副窗口**：当前勾选数。
 - **安全测试窗口**：测试主窗里的操作会显示在测试副窗的计数和最近位置/按键中。它们只是本地 Win32 窗口，不连接游戏或网络。关闭任一测试窗口不会影响程序，全部关闭后测试程序退出。
-- **权限**：程序默认以普通权限启动。检测到目标进程完整性更高时只提示，不会自动提权；需要你点击“以管理员身份重启”或使用 [以管理员身份启动.cmd](以管理员身份启动.cmd)，在 Windows UAC 提示中确认。
+- **权限**：v1.8.0 起 exe 清单为 `requireAdministrator`，双击即请求管理员权限（UAC 点“是”），不再需要 CMD 启动器。若因特殊环境未提权，程序仍会检测目标进程完整性并在右上角显示“需管理员权限 / 以管理员身份重启”作为回退。删除的两个 CMD 文件不再随仓库提供，也不应再使用旧版 CMD 启动。
 - **界面重绘与窗口切换（v1.3、v1.4、v1.7）**：
   - v1.3 起空闲 `_tick` 只轮询热键和排空日志，不再每 80 ms 重设状态文字；状态/统计只在文字、颜色或数值变化时才调用 Tk `configure`。
   - v1.4 起**取消所有周期性/切换/还原自动刷新**：窗口列表只在启动、手动“刷新”、点“开始同步”（按钮）、人工确认/撤销、打开安全测试窗口后更新（按钮开始前刷新时应用仍在前台）。Alt+Tab、最小化、还原不会触发窗口枚举或列表重建；窗口状态变化后请点“刷新”。切回时不再有延迟刷新定时器，不会在重绘动画期间重建列表。
   - 空闲鼠标钩子在确认没有拖拽按钮按下后直接返回，不再查询坐标或 `GetAsyncKeyState`；同步器进程优先级设为 Above Normal（高于普通、低于高），减少多开客户端和 OBS 录制占满 CPU 时界面线程被饿死。
   - **v1.7：输入监听移出界面线程**。`WH_KEYBOARD_LL` / `WH_MOUSE_LL` 改为在独立 `LifeAfterSyncCapture` 线程安装并由它自己的 `GetMessageW` 消息循环驱动；钩子回调不再占用 Tk 主线程，Tk 可以随时处理 `WM_PAINT`。停止同步时用 `PostThreadMessageW(WM_QUIT)` 结束捕获线程并在原线程卸载钩子。
-  - **v1.7：窗口类背景画刷由 NULL 改为主题浅色**（`#F1F4F9`），系统擦除窗口背景时不再先露黑底；主窗口和弹窗调用 `DwmSetWindowAttribute(DWMWA_TRANSITIONS_FORCEDISABLED=TRUE)` 关闭最小化/还原过渡动画。
+- **v1.7：窗口类背景画刷由 NULL 改为主题色**（v1.8 起随浅/深主题动态设置，深色为 `#16161A`），系统擦除窗口背景时不再先露黑底；主窗口和弹窗调用 `DwmSetWindowAttribute(DWMWA_TRANSITIONS_FORCEDISABLED=TRUE)` 关闭最小化/还原过渡动画。
   - **v1.7：一直渲染着**。主窗口从最小化还原（`<Map>`）后 `after_idle` 立即 `RedrawWindow(RDW_INVALIDATE|RDW_UPDATENOW|RDW_ALLCHILDREN)` 强制整窗重绘；只要主窗口可见、未最小化且当前前台不是本程序的窗口（切到游戏/OBS/桌面等），`_render_keepalive` 每 **120 ms** 调一次 `RedrawWindow` 强制重绘，使 DWM 表面始终保有完整画面。前台是本程序自身窗口时不做额外重绘，最小化时跳过（系统不绘制最小化窗口）。该保活不枚举窗口、不重建列表、不写日志；12 行候选时约 7.8% 单核 CPU。
   - 这些改动针对**同步器界面自身**的黑块/未绘制/卡顿；游戏客户端画面的延迟仍受游戏、显卡、多个客户端同时运行和 OBS 录制影响。若黑框只出现在 OBS 预览/录屏里而实时屏幕正常，请优先检查 OBS 的采集方式（显示捕获的 DXGI 模式、多显卡兼容性或改用窗口捕获）。
 - **不支持/不完善**：中文输入法组字、剪贴板、手柄、模拟摇杆、相对鼠标（FPS 视角）移动；前台模式下的拖拽、按住移动、组合键与自动重复（它只支持干净单击、短按和滚轮，且每次操作后应间隔 ≥0.5 秒）；后台模式支持同时按下的最多 4 键组合与拖拽/滚轮，但**不转发键盘自动重复**，靠自动重复翻页的界面、复杂组合键与按住语义仍取决于游戏对发送消息的处理；**窗口列表不自动刷新**；跨显示器 DPI 混用的极端情况、独占全屏模式、UWP/Windows 商店应用窗口。请尽量在窗口化、相同 DPI、相同分辨率下使用。
@@ -168,8 +173,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| [LifeAfterSync.exe](LifeAfterSync.exe) | 可直接双击运行的窗口化单文件程序（约 12 MB，运行时不需要安装 Python） |
-| [启动同步器.cmd](启动同步器.cmd) / [以管理员身份启动.cmd](以管理员身份启动.cmd) | 启动脚本（前者优先运行 exe；后者调用 UAC 提权） |
+| [LifeAfterSync.exe](LifeAfterSync.exe) | 可直接双击运行的窗口化单文件程序（约 12 MB，运行时不需要安装 Python）；内嵌 `requireAdministrator` 清单，双击默认请求 UAC 管理员权限。旧的 `启动同步器.cmd` / `以管理员身份启动.cmd` 已删除 |
 | [run.py](run.py) | 源码运行入口：`python run.py` 或 `python run.py --mock-lab` |
 | [lifeafter_sync/discovery.py](lifeafter_sync/discovery.py) | 窗口识别、雷电/MuMu 输入表面解析、归一化坐标、比例检查 |
 | [lifeafter_sync/capture.py](lifeafter_sync/capture.py) | 低级键鼠钩子、线程化捕获 `ThreadedCapture`、主窗区域过滤、拖拽/按键状态、系统快捷键过滤 |
@@ -181,17 +185,18 @@
 | [lifeafter_sync/config.py](lifeafter_sync/config.py) / [paths.py](lifeafter_sync/paths.py) | 配置与路径处理 |
 | [lifeafter_sync/winapi.py](lifeafter_sync/winapi.py) | ctypes Win32 绑定（无第三方运行时依赖） |
 | [tests/](tests/) | 单元测试、窗口识别测试、真实测试窗口的集成测试 |
-| [tools/build_exe.ps1](tools/build_exe.ps1) / [tools/make_icon.py](tools/make_icon.py) | PyInstaller 构建脚本 / 图标生成脚本（仅重新构建时需要） |
-| [docs/ui-preview.png](docs/ui-preview.png) | v1.7 主界面预览（窗口选择为主体，底部含 GitHub 链接） |
-| [docs/ui-risk-preview.png](docs/ui-risk-preview.png) | 首次打开风险提示弹窗（5 秒倒计时内同意按钮禁用） |
-| [docs/ui-settings-preview.png](docs/ui-settings-preview.png) / [docs/ui-log-preview.png](docs/ui-log-preview.png) / [docs/ui-help-preview.png](docs/ui-help-preview.png) | 同步设置、运行日志、使用说明与风险提示弹窗预览 |
+| [tools/build_exe.ps1](tools/build_exe.ps1) / [tools/make_icon.py](tools/make_icon.py) / [tools/make_github_icons.py](tools/make_github_icons.py) | PyInstaller 构建脚本（`--uac-admin` 管理员清单）/ 应用图标生成脚本 / GitHub 图标双主题着色脚本（仅重新构建时需要） |
+| [docs/ui-preview.png](docs/ui-preview.png) / [docs/ui-preview-dark.png](docs/ui-preview-dark.png) | v1.8 主界面浅色 / 深色预览（GitHub 图标链接、深浅切换、主题化滚动条与标题栏） |
+| [docs/ui-risk-preview.png](docs/ui-risk-preview.png) / [docs/ui-risk-preview-dark.png](docs/ui-risk-preview-dark.png) | 首次打开风险提示弹窗（5 秒倒计时内同意按钮禁用；浅 / 深色） |
+| [docs/ui-settings-preview.png](docs/ui-settings-preview.png) / [docs/ui-log-preview.png](docs/ui-log-preview.png) / [docs/ui-help-preview.png](docs/ui-help-preview.png) 及对应的 `*-dark.png` | 同步设置、运行日志、使用说明与风险提示弹窗的浅 / 深色预览 |
 | [docs/live-test-2026-12-20.md](docs/live-test-2026-12-20.md) | 三窗口实机测试记录（含前台模式第一次失败、修正与复测） |
 | [docs/v1.3-optimization-2026-12-21.md](docs/v1.3-optimization-2026-12-21.md) | 录屏分析、界面重绘与后台组合键修饰状态的优化记录 |
 | [docs/v1.4-update-2026-12-21.md](docs/v1.4-update-2026-12-21.md) | 黑框二次处理、取消自动刷新、鼠标钩子轻量化与 12 副窗支持 |
 | [docs/v1.5-ui-redesign-2026-12-21.md](docs/v1.5-ui-redesign-2026-12-21.md) | 主界面精简与设置/日志/提示弹窗重构记录 |
 | [docs/v1.6-select-all-2026-12-21.md](docs/v1.6-select-all-2026-12-21.md) | 一键全选副窗按钮、选择规则、上限与验证记录 |
 | [docs/v1.7-render-risk-2026-12-22.md](docs/v1.7-render-risk-2026-12-22.md) | 黑框根因分析、输入线程解耦、持续渲染保活、首次 5 秒风险提示、GitHub 链接 |
-| [docs/REPOSITORY.md](docs/REPOSITORY.md) | 本地 Git 状态、GitHub 仓库创建、代理 7897 推送、Release 发布说明 |
+| [docs/v1.8-theme-admin-2026-12-22.md](docs/v1.8-theme-admin-2026-12-22.md) | v1.8 管理员启动、只显示一次的风险提示、GitHub 图标链接、日夜双主题与验证记录 |
+| [docs/REPOSITORY.md](docs/REPOSITORY.md) | 已发布的 GitHub 仓库 `SunnyMelor/LifeAfterSync`、分支/发布与更新流程 |
 
 运行时不需要 `pip install` 任何包。重新构建 exe 的开发环境需要 Python 3.11+（本项目在 3.13 上测试）、Tkinter、PyInstaller、Pillow：
 
@@ -200,7 +205,7 @@ pip install pyinstaller pillow
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_exe.ps1
 ```
 
-配置保存在 `%LOCALAPPDATA%\LifeAfterSync\settings.json`，只保存投递方式、频率档位、三个同步内容开关和窗口位置，不保存窗口选择或任何按键内容。
+配置保存在 `%LOCALAPPDATA%\LifeAfterSync\settings.json`，只保存投递方式、频率档位、三个同步内容开关、窗口位置、`theme`（`light` / `dark`）和 `risk_ack_version`，不保存窗口选择或任何按键内容。
 
 ---
 
@@ -212,7 +217,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_exe.ps1
 python -m unittest discover -s tests -v
 ```
 
-**73 项测试全部通过**（以交付前最终运行结果为准），覆盖：
+**77 项测试全部通过**（以交付前最终运行结果为准），覆盖：
 
 - 限频器：令牌桶上限、最短间隔、三档参数、时钟回拨不增加令牌；
 - `SyncProcessor` 状态机（真实时钟可控的 Fake 时间 + Fake 后端）：
@@ -223,6 +228,8 @@ python -m unittest discover -s tests -v
   - **v1.6 全选副窗**：只选已确认、未最小化、且不是主窗口的候选；保留已有副窗只补剩余名额；最多选 12 个并统计超限未勾选数量；没有主窗时可选候选，重复执行幂等；已满时不再增加；
   - **v1.7 捕获线程与渲染保活**：`ThreadedCapture` 在独立线程安装/卸载并运行消息循环，安装错误原样抛回；`SyncEngine` 默认真实 `InputCapture` 自动包装成捕获线程，停止后不残留 `LifeAfterSyncCapture` 线程；TkTopLevel 背景画刷非零；模拟前台为另一程序时 `_render_keepalive` 调用 `RedrawWindow`，前台为本程序自身时不额外重绘；
   - **v1.7 首次风险提示**：旧配置没有 `risk_ack_version` 视为 0；隔离启动后风险弹窗出现、同意按钮禁用、截止时间约 5 秒后；提前直接调用接受方法无效；模拟到期后按钮可用、接受写入 `risk_ack_version=1`、恢复主窗口；再次启动不再弹；非法 `risk_ack_version` 收敛到 0/1；
+  - **v1.8 双主题、GitHub 图标链接与管理员启动**：`theme` 合法值 `light` / `dark`，非法值回退浅色；切换前后主窗/设置/日志/帮助弹窗、日志标签、Canvas 状态点、ttk 滚动条样式、按钮悬停调色板、窗口类擦除画刷和标题栏深色属性都换成新主题，且重启后沿用保存的主题；切换后新建的 `_card()` 卡片使用新色；底部链接文本只有 “GitHub”，图片为 18×18，悬停/离开切换强调色，点击打开的是仓库地址而非个人主页；
+  - **v1.8 打包约束**：仓库根目录没有 `*.cmd`；`build_exe.ps1` 含 `--uac-admin` 并打包 `assets`（GitHub 图标随 exe 分发）；
   - 拖拽的采样/封顶；
   - 空闲鼠标移动不产生任何投递；
   - 多键、鼠标移动/抬起、滚轮、开关关闭时忽略；
@@ -311,9 +318,25 @@ python -m unittest discover -s tests -v
   - 新版 v1.7.0 exe 已构建（11,927,202 字节，SHA-256 `81568B447AD9C9513102AA957FD3FF5132B5257AECA1FDA23C91F5F057B2D3EF`）。隔离 `LOCALAPPDATA` 打包冒烟：全新配置启动时风险弹窗可见、主窗口禁用，关闭风险弹窗后进程退出；预置已同意配置只显示主窗口；实测约 2 秒点击“同意”无效、满 5 秒后点击成功并写入 `risk_ack_version: 1`、主窗口恢复可用；`--mock-lab` 仍打开 3 个测试窗口；无残留进程，用户真实 `settings.json` 未改。
 - **未实机复测**：没有新录屏，本轮没有在线游戏输入测试；黑框修复由机制验证（线程回调探针、画刷句柄、保活调用）和隔离 UI 冒烟支撑，不能保证所有显卡/OBS 捕获模式彻底消失。首次风险提示只是风险告知，不构成法律意见或账号安全担保。
 
+### v1.8.0 管理员启动、日夜双主题、GitHub 图标链接与仓库发布（2026-12-22）
+
+- **用户反馈**：删除文件夹里的两个 CMD（“启动管理器点CMD / 以管理员身份启动点CMD”），只保留一个 exe 启动入口；exe 双击默认管理员启动；5 秒风险提示只在第一次打开时出现，后续忽略；左下角 GitHub 改成像 GitHub 图标的超链接，不要显示长网址；参考 shadcn 与两张 Happy Hues 色卡做浅/深双主题；把已建好的 <https://github.com/SunnyMelor/LifeAfterSync> 仓库填满。
+- **启动入口**：`git rm 启动同步器.cmd 以管理员身份启动.cmd`；根目录现在只剩 `LifeAfterSync.exe` 这个启动文件。`tools/build_exe.ps1` 的 PyInstaller 参数加 `--uac-admin`，生成的 exe 清单为 `<requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>`；用 `pefile` 核对内置 manifest，旧版是 asInvoker。程序里“以管理员身份重启”只作为普通权限（源码运行/特殊环境）时的回退。
+- **风险提示只第一次**：保留 `RISK_ACK_VERSION = 1`（不随 1.8 版本递增），`risk_ack_version: 1` 写入 `%LOCALAPPDATA%\LifeAfterSync\settings.json` 后，重启/换主题/后续升级都直接跳过 5 秒提示；首次仍未满 5 秒不能同意，关闭或不同意退出。`test_ui_gate` 覆盖“首次出现→接受→重启不再出现”。
+- **GitHub 图标链接**：`GITHUB_URL` 改为仓库地址；底部 `tk.Label` 不再显示 `GitHub：https://...`，只显示 18×18 GitHub 图标 + “GitHub”（`compound="left"`），点击打开仓库，悬停/离开分别切换 `*-hover` 图标与 `accent_text`。`assets/github-mark-{light,dark}{,-hover}.png` 由 `tools/make_github_icons.py` 从官方 `GitHub-Mark.png` 生成并用 `--add-data assets;assets` 打进 exe。
+- **日夜双主题**：`ui.py` 的 `C` 改为可整体原地替换的语义色板 `LIGHT_THEME` / `DARK_THEME`（48 个角色）。浅色：底 `#F4F4F5`、卡 `#FFFFFF`、主色 `#6246EA`、标题 `#2B2C34`；深色：底 `#16161A`、卡 `#1E1E24`、主色 `#7F5AF0`、标题 `#F8F8FA`、辅文 `#9BA3B4`；成功/危险/警告/日志色随主题。右上角“深色模式/浅色模式”按钮切换并保存 `theme`；`AppConfig.theme` 归一化到 `light|dark`，重启恢复。
+- **换肤范围**：遍历主窗 + 全部 Toplevel 的 `background/foreground/activebackground/selectcolor/highlightcolor/insertbackground/selectbackground` 等颜色选项和 Canvas item，按旧色→角色→新色重配；按钮 `_sync_palette` 同步更新；日志 Text tag 重配；ttk `clam` 滚动条样式（`Sync.Vertical.TScrollbar` / `SyncLog.Vertical.TScrollbar`）重配；`_harden_window_painting` 同时设置 `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE=20)` 深色标题栏。顺带修复 `_card()` 的默认参数绑定导入时浅色（改为调用时解析）和 `tk.Scrollbar` 在 Windows 不认主题色（换 ttk.Scrollbar）两个只在运行时切换/新弹窗才暴露的问题。
+- **验证**：
+  - 自动测试 **77 项全部通过**（新增 `tests/test_ui_theme.py` 4 项：深浅切换重着色与持久化、GitHub 图标链接、theme 归一化、无 CMD + 构建脚本含 `--uac-admin`）；
+  - 隔离 `LOCALAPPDATA` 源码预览重新生成主窗、设置、日志、帮助、风险弹窗的浅/深两套截图（`docs/ui-*-preview*.png`）；PrintWindow 截图确认深色标题栏、深色 ttk 滚动条、设置卡背景、GitHub 图标均正常，无旧主题残留；
+  - 新 exe 已构建 `11,984,025` 字节，SHA-256 `DFE8EEEE080BC231AC72F3C384E7882F62A11B1A14242B3414F3C67CA260A82F`；其 manifest 为 `requireAdministrator`；PyInstaller 归档列表确认四个 GitHub 图标打进 exe；
+  - 因为新 exe 会触发 UAC（安全提示只能由用户点“是”，自动化不绕过），另用同一份源码构建 asInvoker 冒烟副本：全新配置出现风险层且主窗 disabled、关闭风险层退出；预置 `risk_ack_version=1 + theme=dark` 启动无风险层、主窗 enabled、有启动日志；退出后配置仍为 theme=dark/ack=1；`--mock-lab` 打开主窗+副窗 A/B 并正常退出。**未直接自动启动 requireAdministrator 的成品 exe**；管理员提示需用户双击时自行确认。
+  - 旧 v1.7 实例在替换时仍在运行（用户于 16:49 启动并保持同步），因此把旧 exe 重命名到 `%TEMP%` 后原位置放入新 exe（旧进程不受影响，继续运行）；新 exe 哈希与 dist 一致。**需关掉旧实例再双击新 exe**，才会看到 v1.8 的 UAC + 新界面；旧 exe 临时文件在旧进程退出后自动清理。
+- **局限**：没有新的在线游戏实机输入测试；主题是 Tk 组件（非 Web shadcn 组件），只借鉴其语义色板/层级（中性表面、1px 边框、清晰主次）。Windows 系统标题栏深色模式依赖 Win10 1903+ / Win11 的 DWM 支持，旧系统会保留浅色标题栏但窗口内容仍正常切换主题。
+
 另外验证了：
 
-- 打包后的 `LifeAfterSync.exe` 能启动、加载界面、记录日志、读取设置，并能用 `--mock-lab` 打开 3 个安全测试窗口；`启动同步器.cmd` 可正常启动它；
+- 打包后的 `LifeAfterSync.exe` 能启动、加载界面、记录日志、读取设置，并能用 `--mock-lab` 打开 3 个安全测试窗口；
 - 界面流程（用安全测试窗口/假窗口元数据程序化驱动）：识别真实桌面窗口、选择主副窗、开始/停止、锁定和解锁控件、统计显示；v1.5 的弹窗构建/隐藏、设置摘要与保存、12 副窗选择上限、日志弹窗；
 - 人工确认/撤销、副窗数量上限（v1.4 为 12）、宽高比不一致时拒绝开始。
 
@@ -321,7 +344,7 @@ python -m unittest discover -s tests -v
 
 - **没有测试或分析反作弊，也不会对是否封号作任何保证**。实机测试没有触发任何异常提示，但这不等于对反作弊“安全”。真实账号（尤其大号/高价值账号）是否使用，请自行评估并只用可承受风险的小号。
 - 没有安装真实的雷电或 MuMu 模拟器；它们的子窗口名、消息兼容性和前台 `SendInput` 行为未实机验证。
-- 实机（v1.1.0）只验证了 **`M` 短按** 和 **单击地图关闭按钮**（后台、前后台修正版均验证）。v1.2.0 的“同时按键归组 / 自动重复不转发 / 延迟优化”、v1.3.0 的“界面重绘 / Ctrl 等修饰键辅助”、v1.4.0 的“取消自动刷新 / 12 副窗”、v1.5.0 的“弹窗化主界面”、v1.6.0 的“全选副窗”和 v1.7.0 的“输入线程解耦 / 渲染保活 / 首次风险提示”由自动测试、隔离 UI 冒烟或真实 Win32 测试窗口验证，**均未在在线角色上复测**；拖拽、滚轮、按住 `W` 移动也没有在真实角色上测试。后台修饰键辅助只对读取线程 `GetKeyState` 的客户端有效，只读取全局 `GetAsyncKeyState` 或 Raw Input 的客户端仍可能不识别组合键；前台模式按设计不支持组合键和按住。
+- 实机（v1.1.0）只验证了 **`M` 短按** 和 **单击地图关闭按钮**（后台、前后台修正版均验证）。v1.2.0 的“同时按键归组 / 自动重复不转发 / 延迟优化”、v1.3.0 的“界面重绘 / Ctrl 等修饰键辅助”、v1.4.0 的“取消自动刷新 / 12 副窗”、v1.5.0 的“弹窗化主界面”、v1.6.0 的“全选副窗”、v1.7.0 的“输入线程解耦 / 渲染保活 / 首次风险提示”和 v1.8.0 的“管理员启动 / 日夜双主题 / GitHub 图标链接”由自动测试、隔离 UI 冒烟或真实 Win32 测试窗口验证，**均未在在线角色上复测**；拖拽、滚轮、按住 `W` 移动也没有在真实角色上测试。后台修饰键辅助只对读取线程 `GetKeyState` 的客户端有效，只读取全局 `GetAsyncKeyState` 或 Raw Input 的客户端仍可能不识别组合键；前台模式按设计不支持组合键和按住。
 - 实机测试通过同一个 `SyncEngine` 核心和测试控制器完成，不是在产品 UI 上实时逐项点击；产品 UI 的窗口识别、选择、启动/停止等由安全测试窗口验证。`Ctrl+Alt+F8/F9` 热键没有在实机测试中触发（测试控制器直接调用引擎）。
 - 前台轮转仍属于实验性：**每次操作后的焦点切换期间，新的快速连点或连按可能落到正在接收的副窗**；必须等焦点回到主窗（建议 ≥0.5 秒）后再继续操作。能用后台模式时不要用前台模式。
 
@@ -354,13 +377,16 @@ A：旧版把每次按键按下都当成一次独立动作去抢令牌和最短�
 A：先确认你运行的是新版并且重新点了“开始同步”（旧实例不会热更新），并确认模式是“后台消息”；“前台轮转”仍只支持离散短按与单击，不支持同时按住两键或长按移动。加入 4 键以上的同时组合、超过组合窗口的快速连续点击仍可能受稳态令牌限制，这是有意的限频。把日志 `%LOCALAPPDATA%\LifeAfterSync\logs\sync.log` 和可复现的组合键发回来可以继续定位。
 
 **Q：切出切回同步器时卡顿和黑框怎么处理的？**
-A：v1.3 做了状态缓存、去掉空闲时的界面文字重写；v1.4 **彻底取消自动刷新窗口列表**并把同步器调到 Above Normal。v1.7 发现更底层的问题并修复：低级键鼠钩子原来装在 Tk 主线程，每次鼠标移动都会在界面线程执行 Python 回调；现在钩子由独立的 `LifeAfterSyncCapture` 线程安装并运行自己的消息循环，Tk 主线程专职渲染。同时把 `TkTopLevel` 的擦除背景画刷设为浅色、关闭 DWM 过渡，并在窗口还原与后台遮挡期间持续用 `RedrawWindow` 重绘（前台切到其它程序时每 120 ms 一次，保持 DWM 表面始终有完整画面），即“一直渲染着”。若新版仍黑：请对照实时屏幕与 OBS 预览——只在 OBS 预览/录屏黑而实时屏幕正常，请把 OBS 显示采集改成“窗口捕获”或调整显卡兼容/DXGI 采集；实时屏幕也黑，请把新录屏和首次切回的时间点发来。游戏客户端自身切换卡顿属于游戏/显卡/OBS 的负担。
+A：v1.3 做了状态缓存、去掉空闲时的界面文字重写；v1.4 **彻底取消自动刷新窗口列表**并把同步器调到 Above Normal。v1.7 发现更底层的问题并修复：低级键鼠钩子原来装在 Tk 主线程，每次鼠标移动都在界面线程执行 Python 回调；现在钩子由独立的 `LifeAfterSyncCapture` 线程安装并运行自己的消息循环，Tk 主线程专职渲染。同时把 `TkTopLevel` 的擦除背景画刷设为主题色、关闭 DWM 过渡，并在窗口还原与后台遮挡期间持续用 `RedrawWindow` 重绘（前台切到其它程序时每 120 ms 一次，保持 DWM 表面始终有完整画面），即“一直渲染着”。若新版仍黑：请对照实时屏幕与 OBS 预览——只在 OBS 预览/录屏黑而实时屏幕正常，请把 OBS 显示采集改成“窗口捕获”或调整显卡兼容/DXGI 采集；实时屏幕也黑，请把新录屏和首次切回的时间点发来。游戏客户端自身切换卡顿属于游戏/显卡/OBS 的负担。
 
 **Q：第一次打开时提示的风险窗口是什么？能跳过吗？**
-A：v1.7.0 起，第一次打开（含升级后第一次打开）会显示“使用前请阅读风险提示”，明确多账号同步可能违反游戏规则、账号可能被限制或封禁、本工具不保证“防封”，并列出做/不做什么。窗口会强制停留 **5 秒**后才启用“我已阅读并同意，继续使用”按钮；期间不能开始同步或按热键绕过。取消同意或关闭窗口会退出程序。点击同意后会在 `%LOCALAPPDATA%\LifeAfterSync\settings.json` 记录 `risk_ack_version: 1`，以后不再弹出。这个提示只是风险告知，不构成账号安全或法律担保。
+A：v1.7.0 起首次使用会显示一次“使用前请阅读风险提示”，明确多账号同步可能违反游戏规则、账号可能被限制或封禁、本工具不保证“防封”，并列出做/不做什么。窗口会强制停留 **5 秒**后才启用“我已阅读并同意，继续使用”按钮；期间不能开始同步或按热键绕过。取消同意或关闭窗口会退出程序。点击同意后会在 `%LOCALAPPDATA%\LifeAfterSync\settings.json` 记录 `risk_ack_version: 1`，**以后重启、换主题、升级都不会再弹出**。这个提示只是风险告知，不构成账号安全或法律担保。
 
-**Q：GitHub 地址在哪里？仓库怎么建？**
-A：主界面左下角显示可点击的 `GitHub：https://github.com/SunnyMelor`。这是个人主页；本地 Git 仓库已初始化并提交，但远端还没建。完整步骤（网页创建或 `gh repo create`、加 remote、使用 `http://127.0.0.1:7897` 仓库级代理 push、用 Releases 发布 exe）见 [docs/REPOSITORY.md](docs/REPOSITORY.md)。
+**Q：深色/浅色模式怎么切换？**
+A：点主界面右上角的 **“深色模式”** 或 **“浅色模式”** 按钮即可立即切换，选择保存在 `%LOCALAPPDATA%\LifeAfterSync\settings.json` 的 `theme` 字段，下次启动沿用。浅色和深色都使用 shadcn 风格的语义色板，参考了 Happy Hues 的浅/深两套色卡；主窗、所有弹窗、日志、滚动条和标题栏都会一起换肤。
+
+**Q：GitHub 仓库在哪里？**
+A：主界面左下角的 GitHub 图标（旁边只写 “GitHub”，不再显示长网址）就是超链接，点击会在默认浏览器打开 <https://github.com/SunnyMelor/LifeAfterSync>。完整分支、Release 与更新步骤见 [docs/REPOSITORY.md](docs/REPOSITORY.md)。
 
 **Q：为什么以前只能选 4 个副窗？现在能选多少个？**
 A：4 是早期为了保守控制单次投递耗时和系统负载写死的上限，并非技术限制。你现在的 7 个客户端说明这个上限不够，v1.4 已提高到 **12 个副窗**（1 个主窗 + 最多 12 个副窗）。上限仍保留，是为了避免一次动作在几十个窗口间串行投递造成更明显延迟。副窗越多，每个动作要投递的消息数越多（单窗口的稳态动作频率上限仍是 8 次/秒）；机器吃力时请减少副窗或降低画质/频率档位。
@@ -372,7 +398,7 @@ A：v1.4 为了避免切出切回时重建列表导致黑块，取消了自动�
 A：后台消息里的 `WM_KEYDOWN Ctrl` 不会更新副窗线程的 `GetKeyState`，游戏可能把 Ctrl+B 当成单独 B。v1.3.0 在发送组合中后面的键时，会短暂把 Ctrl/Shift/Alt 状态写入目标线程并同步投递，然后恢复，不抢焦点。它只对读取线程 `GetKeyState` 的游戏有效；如果游戏只读全局 `GetAsyncKeyState` 或 Raw Input，后台模式仍可能不识别，需要模拟器自带同步器/游戏自身设置，前台轮转也不支持组合键。请先确认已经重新打开新版并重新点了“开始同步”，再实测 Ctrl+B。
 
 **Q：日志里的“投递受阻”是什么意思？**
-A：主窗的输入已经被捕获，但所有副窗都没有接受系统消息（例如句柄失效、权限不足或窗口状态变化）。先看日志里的原因，尝试以管理员身份重启，或确认模拟器窗口仍存在且未最小化。
+A：主窗的输入已经被捕获，但所有副窗都没有接受系统消息（例如句柄失效、权限不足或窗口状态变化）。先看日志里的原因：新版请关闭后重新双击 exe 并在 UAC 中点“是”；仍不行时确认模拟器窗口/游戏窗口仍存在且未最小化。
 
 **Q：如何卸载？**
 A：删除本文件夹；再删除 `%LOCALAPPDATA%\LifeAfterSync` 下的配置和日志即可。程序没有安装服务、驱动、计划任务或开机启动项。

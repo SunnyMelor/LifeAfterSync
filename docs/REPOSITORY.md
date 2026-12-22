@@ -1,90 +1,94 @@
-# 把本地仓库发布到 GitHub（状态与操作步骤）
+# GitHub 仓库与发布
 
 ## 当前状态
 
-- 本地 Git 仓库已经在项目根目录初始化（分支 `main`）。
-- 已有提交：
-  - `db7c0aa` chore: import v1.6.0 baseline before render and risk-gate changes
-  - `1bce229` fix(ui): isolate input hooks and keep window painted; add first-run risk gate and GitHub link
-  - 后续文档/版本提交见 `git log --oneline`。
-- `.gitignore` 排除了 `LifeAfterSync.exe`、`build/`、`dist/`、`__pycache__/`、调试截图等。**exe 不进入 Git 历史**，发布时附在 GitHub Releases（见下）。
-- 还没有 `origin` 远端仓库，也没有推送过。GitHub 个人主页 `https://github.com/SunnyMelor` 可访问（本轮通过代理 `http://127.0.0.1:7897` 验证 HTTP 200）。
-- 本机 `gh`（GitHub CLI）未安装，GitHub API 经代理返回 403，因此没有自动创建仓库/推送，需要你登录 GitHub 后按下面任一种方式创建。
+- 仓库：<https://github.com/SunnyMelor/LifeAfterSync>（已创建，默认分支 `main`）
+- 本地远端：`origin` → `https://github.com/SunnyMelor/LifeAfterSync.git`
+- 最新版本：**v1.8.0**（2026-12-22）
+- 发布页：<https://github.com/SunnyMelor/LifeAfterSync/releases>
+- 发行附件：`LifeAfterSync.exe`（约 12 MB，单文件、免安装 Python）。exe 被 `.gitignore` 排除，**不进入 Git 历史**，只作为 Release 附件下载。
+- 源码、测试、文档和四个 GitHub 图标资源都在 `main` 分支。
 
-> 网络：本轮按你的要求在需要联网的检查中使用 `http://127.0.0.1:7897`。以下 Git 代理只配置在这个仓库（`--local`），不影响其它 Git 仓库；如果直连正常可以不加 `git config http.proxy ...`。不要把 GitHub 登录密码或 PAT 写进仓库文件。
-
-## 推荐仓库名
-
-`SunnyMelor/LifeAfterSync`（公开或私有由你决定；仓库里只有源码和文档，不含游戏文件或账号信息）。
-
-## 方式 A：网页创建 + Git 推送（不用安装 gh）
-
-1. 浏览器打开 <https://github.com/new> 并登录 `SunnyMelor`。
-2. **Repository name** 填 `LifeAfterSync`。
-3. 选择 Public 或 Private。
-4. **不要**勾选 “Add a README file”“Add .gitignore”“Choose a license”（本地已有）。
-5. 点 **Create repository**。
-6. 在项目根目录（`C:\Users\Melor\Desktop\同步器`）的 PowerShell 里执行：
-
-   ```powershell
-   git remote add origin https://github.com/SunnyMelor/LifeAfterSync.git
-   git config http.proxy http://127.0.0.1:7897
-   git push -u origin main
-   ```
-
-   首次 push 会弹出 Git Credential Manager 登录窗口；用浏览器完成 GitHub 登录（或创建 Fine-grained personal access token，仅授权该仓库的 Contents: Read and write，把它填到密码提示中）。推送成功后本机凭据由 Windows 凭据管理器保存，token 不写进项目。
-7. 检查分支与提交：`git log --oneline`、`git remote -v`、`git status`。
-8. 如果代理不通：确认 7897 端口有代理程序监听；可改用环境变量只影响当前终端：
-
-   ```powershell
-   $env:HTTPS_PROXY = "http://127.0.0.1:7897"
-   git push -u origin main
-   ```
-
-   之后撤销仓库级代理：`git config --unset http.proxy`。
-
-## 方式 B：安装 GitHub CLI 后一条命令创建
+## 首次克隆 / 本机远端
 
 ```powershell
-winget install --id GitHub.cli -e
-gh auth login            # 选 GitHub.com，浏览器登录
+git clone https://github.com/SunnyMelor/LifeAfterSync.git
+# 或本机已经克隆/初始化过的目录：
+git remote -v                 # 应显示 origin 指向 SunnyMelor/LifeAfterSync.git
+git status --short --branch   # 应显示 ## main...origin/main
+```
+
+本机网络需要代理时，Git 的全局配置里已有 `http.proxy = http://127.0.0.1:7897`（只影响本机，不写进仓库）。
+如果换机器/不需要代理，可以 `git config --unset http.proxy`；要临时设置：
+
+```powershell
 $env:HTTPS_PROXY = "http://127.0.0.1:7897"
-gh repo create SunnyMelor/LifeAfterSync --public --source . --remote origin --push
+git push
 ```
 
-若你不是仓库管理员/组织名不同，把 `SunnyMelor` 换成实际账号或组织。`gh` 在未登录或系统代理不可用时也可能失败，可回到方式 A。
+登录凭据由 Windows 凭据管理器（Git Credential Manager）保存，**不要把 GitHub 密码、PAT 写入任何仓库文件**。
 
-## 以后发布新版本（Releases）
-
-`LifeAfterSync.exe` 是 PyInstaller 打包的约 12 MB 文件，每次修改都会变。用 Release 附件发布，不提交进 Git：
+## 日常修改 / 发布流程
 
 ```powershell
-# 已登录 gh 的情况下
-gh release create v1.7.0 .\LifeAfterSync.exe --title "v1.7.0" --notes-file docs\v1.7-render-risk-2026-12-22.md
-```
+# 1. 修改并跑测试
+python -m unittest discover -s tests -v
 
-或在网页仓库右侧 **Releases → Draft a new release**，Tag 填 `v1.7.0`，把 `LifeAfterSync.exe` 拖进附件区域，正文可复制 `docs` 里的版本记录。收到 exe 的用户第一次打开会看到至少停留 5 秒的风险提示。
-
-## 以后的日常提交流程
-
-每次修改都要提交（本项目约定）：
-
-```powershell
+# 2. 提交（不要把 exe、build、dist、settings.json、日志加进去）
 git status --short
-git add <改动的文件...>        # 注意不要把 settings.json / 日志 / exe 加进去
+git add <改动的文件...>
 git commit -m "fix(ui): 一句话说明改了什么"
-git push                      # 远端已经配置好之后，每次提交后推送
+
+# 3. 推送
+git push origin main
+
+# 4. 主要版本才重新打包 exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_exe.ps1
 ```
 
-未配置远端之前只需要 commit；推送前用 `git log --oneline -5` 确认。任何一个新改动建议单独 commit，别等很多修改混在一起。
+`tools/build_exe.ps1` 会：
 
-## 仓库地址写在哪
+1. 用 `tools/make_icon.py` 重新生成 `assets/app.ico`；
+2. 运行 PyInstaller：`--onefile --windowed --uac-admin --icon assets\app.ico --add-data assets;assets`；
+3. 把 `dist\LifeAfterSync.exe` 复制到根目录 `LifeAfterSync.exe`。
 
-主界面左下角的 GitHub 链接来自 `lifeafter_sync/ui.py` 的 `GITHUB_URL = "https://github.com/SunnyMelor"`。你要求的地址是个人主页；等仓库创建好后，如果希望底部直接显示仓库，改为：
+新 exe 的 manifest 必须包含：
 
-```python
-GITHUB_URL = "https://github.com/SunnyMelor/LifeAfterSync"
+```xml
+<requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>
 ```
 
-然后提交并重新打包。
+**打包前先关掉正在运行的旧 `LifeAfterSync.exe`**，否则最后一步 `Copy-Item` 会因文件占用失败（PyInstaller 的 `dist` 仍会成功生成；关闭旧实例后重跑或手动复制即可）。
 
+## 发布 Release
+
+网页方式：仓库右侧 **Releases → Draft a new release**，Tag 填 `v1.8.0`，标题 `v1.8.0`，把根目录 `LifeAfterSync.exe` 拖入附件区域，正文可复制 `docs/v1.8-theme-admin-2026-12-22.md`。
+
+装有 GitHub CLI 且已登录时：
+
+```powershell
+gh release create v1.8.0 .\LifeAfterSync.exe `
+  --title "v1.8.0" `
+  --notes-file docs\v1.8-theme-admin-2026-12-22.md
+```
+
+用户下载 exe 后第一次打开：Windows UAC 请求管理员权限（点“是”）；如果是首次使用本程序，还会看到 **一次** 5 秒风险告知，同意后写入 `risk_ack_version: 1`，之后启动不再弹。Windows SmartScreen 对已下载的未签名 exe 可能按系统策略提示，这是系统提示，本程序不绕过。
+
+## 仓库结构备注
+
+- `lifeafter_sync/`：主程序源码（UI、捕获、投递、限速、窗口识别等）
+- `tests/`：unittest 测试，v1.8 共 77 项
+- `assets/`：应用图标、GitHub 深/浅与 hover 图标及源图
+- `docs/`：版本记录、界面预览（浅/深）和本说明
+- `tools/`：打包与图标生成脚本
+- `LifeAfterSync.exe`：`.gitignore` 忽略，只随 Release 附件发布
+
+## 写入仓库的版本记录
+
+- [v1.8.0：管理员启动、日夜双主题与 GitHub 图标链接](v1.8-theme-admin-2026-12-22.md)
+- [v1.7.0：渲染保活、首次风险提示与 GitHub 链接](v1.7-render-risk-2026-12-22.md)
+- [v1.6.0：一键全选副窗](v1.6-select-all-2026-12-21.md)
+- [v1.5.0：界面精简与弹窗化](v1.5-ui-redesign-2026-12-21.md)
+- [v1.4.0：黑框二次处理、12 副窗](v1.4-update-2026-12-21.md)
+- [v1.3.0：界面重绘与修饰键辅助](v1.3-optimization-2026-12-21.md)
+- [实机测试记录](live-test-2026-12-20.md)

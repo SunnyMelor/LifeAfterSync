@@ -12,9 +12,10 @@ python -m PyInstaller `
     --clean `
     --onefile `
     --windowed `
+    --uac-admin `
     --name LifeAfterSync `
     --icon (Join-Path $Root "assets\app.ico") `
-    --add-data "$Root\assets\app.ico;assets" `
+    --add-data "$Root\assets;assets" `
     --distpath $Dist `
     --workpath (Join-Path $Build "pyinstaller") `
     --specpath $Build `

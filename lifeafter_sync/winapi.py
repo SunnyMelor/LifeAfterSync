@@ -122,6 +122,8 @@ RDW_INVALIDATE = 0x0001
 RDW_UPDATENOW = 0x0100
 RDW_ALLCHILDREN = 0x0080
 DWMWA_TRANSITIONS_FORCEDISABLED = 3
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19
 
 # ---------------------------------------------------------------------------
 # 结构体
@@ -811,6 +813,26 @@ def disable_dwm_transitions(hwnd: int) -> bool:
             ctypes.sizeof(value),
         )
         return int(hr) == 0
+    except Exception:
+        return False
+
+
+def set_window_dark_mode(hwnd: int, dark: bool) -> bool:
+    """按主题切换窗口标题栏的深/浅色。旧版 Windows 10 使用属性 19。"""
+    if not dwmapi or not hwnd:
+        return False
+    try:
+        value = wintypes.BOOL(bool(dark))
+        for attribute in (
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            DWMWA_USE_IMMERSIVE_DARK_MODE_OLD,
+        ):
+            hr = dwmapi.DwmSetWindowAttribute(
+                int(hwnd), attribute, ctypes.byref(value), ctypes.sizeof(value)
+            )
+            if int(hr) == 0:
+                return True
+        return False
     except Exception:
         return False
 
