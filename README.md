@@ -331,7 +331,7 @@ python -m unittest discover -s tests -v
   - 隔离 `LOCALAPPDATA` 源码预览重新生成主窗、设置、日志、帮助、风险弹窗的浅/深两套截图（`docs/ui-*-preview*.png`）；PrintWindow 截图确认深色标题栏、深色 ttk 滚动条、设置卡背景、GitHub 图标均正常，无旧主题残留；
   - 新 exe 已构建 `11,984,025` 字节，SHA-256 `DFE8EEEE080BC231AC72F3C384E7882F62A11B1A14242B3414F3C67CA260A82F`；其 manifest 为 `requireAdministrator`；PyInstaller 归档列表确认四个 GitHub 图标打进 exe；
   - 因为新 exe 会触发 UAC（安全提示只能由用户点“是”，自动化不绕过），另用同一份源码构建 asInvoker 冒烟副本：全新配置出现风险层且主窗 disabled、关闭风险层退出；预置 `risk_ack_version=1 + theme=dark` 启动无风险层、主窗 enabled、有启动日志；退出后配置仍为 theme=dark/ack=1；`--mock-lab` 打开主窗+副窗 A/B 并正常退出。**未直接自动启动 requireAdministrator 的成品 exe**；管理员提示需用户双击时自行确认。
-  - 旧 v1.7 实例在替换时仍在运行（用户于 16:49 启动并保持同步），因此把旧 exe 重命名到 `%TEMP%` 后原位置放入新 exe（旧进程不受影响，继续运行）；新 exe 哈希与 dist 一致。**需关掉旧实例再双击新 exe**，才会看到 v1.8 的 UAC + 新界面；旧 exe 临时文件在旧进程退出后自动清理。
+- 旧 v1.7 实例在替换时仍在运行（用户于 16:49 启动并保持同步），因此把旧 exe 重命名到 `%TEMP%` 后原位置放入新 exe（旧进程不受影响，继续运行）；新 exe 哈希与 dist 一致。**需关掉旧实例再双击新 exe**，才会看到 v1.8 的 UAC + 新界面；旧 exe 临时副本位于 `%TEMP%\LifeAfterSync-v1.7-running-*.exe`，关掉旧实例后可手动删除该临时文件。
 - **局限**：没有新的在线游戏实机输入测试；主题是 Tk 组件（非 Web shadcn 组件），只借鉴其语义色板/层级（中性表面、1px 边框、清晰主次）。Windows 系统标题栏深色模式依赖 Win10 1903+ / Win11 的 DWM 支持，旧系统会保留浅色标题栏但窗口内容仍正常切换主题。
 
 另外验证了：
